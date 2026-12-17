@@ -1,11 +1,11 @@
 {
-    "name": "flutter_firebase_login",
-    "short_name": "flutter_firebase_login",
+    "name": "ZitaConecta",
+    "short_name": "ZitaConecta",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FAF8F5",
+    "theme_color": "#C2410C",
+    "description": "Reporta y consulta incidencias urbanas en Zitácuaro.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

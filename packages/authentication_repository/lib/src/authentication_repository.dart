@@ -13,7 +13,7 @@ import 'package:meta/meta.dart';
 class SignUpWithEmailAndPasswordFailure implements Exception {
   /// {@macro sign_up_with_email_and_password_failure}
   const SignUpWithEmailAndPasswordFailure([
-    this.message = 'An unknown exception occurred.',
+    this.message = 'Ocurrió un error inesperado al crear la cuenta.',
   ]);
 
   /// Create an authentication message
@@ -23,23 +23,31 @@ class SignUpWithEmailAndPasswordFailure implements Exception {
     switch (code) {
       case 'invalid-email':
         return const SignUpWithEmailAndPasswordFailure(
-          'Email is not valid or badly formatted.',
+          'El correo electrónico no es válido.',
         );
       case 'user-disabled':
         return const SignUpWithEmailAndPasswordFailure(
-          'This user has been disabled. Please contact support for help.',
+          'Esta cuenta fue deshabilitada. Contacta al administrador.',
         );
       case 'email-already-in-use':
         return const SignUpWithEmailAndPasswordFailure(
-          'An account already exists for that email.',
+          'Ya existe una cuenta registrada con ese correo.',
         );
       case 'operation-not-allowed':
         return const SignUpWithEmailAndPasswordFailure(
-          'Operation is not allowed.  Please contact support.',
+          'El registro con correo no está habilitado.',
         );
       case 'weak-password':
         return const SignUpWithEmailAndPasswordFailure(
-          'Please enter a stronger password.',
+          'Ingresa una contraseña más segura.',
+        );
+      case 'too-many-requests':
+        return const SignUpWithEmailAndPasswordFailure(
+          'Demasiados intentos. Espera un momento e inténtalo de nuevo.',
+        );
+      case 'network-request-failed':
+        return const SignUpWithEmailAndPasswordFailure(
+          'Sin conexión a internet. Revisa tu red e inténtalo de nuevo.',
         );
       default:
         return const SignUpWithEmailAndPasswordFailure();
@@ -57,7 +65,7 @@ class SignUpWithEmailAndPasswordFailure implements Exception {
 class LogInWithEmailAndPasswordFailure implements Exception {
   /// {@macro log_in_with_email_and_password_failure}
   const LogInWithEmailAndPasswordFailure([
-    this.message = 'An unknown exception occurred.',
+    this.message = 'No se pudo iniciar sesión. Inténtalo de nuevo.',
   ]);
 
   /// Create an authentication message
@@ -66,19 +74,29 @@ class LogInWithEmailAndPasswordFailure implements Exception {
     switch (code) {
       case 'invalid-email':
         return const LogInWithEmailAndPasswordFailure(
-          'Email is not valid or badly formatted.',
+          'El correo electrónico no es válido.',
         );
       case 'user-disabled':
         return const LogInWithEmailAndPasswordFailure(
-          'This user has been disabled. Please contact support for help.',
+          'Esta cuenta fue deshabilitada. Contacta al administrador.',
         );
       case 'user-not-found':
         return const LogInWithEmailAndPasswordFailure(
-          'Email is not found, please create an account.',
+          'No encontramos una cuenta con ese correo.',
         );
       case 'wrong-password':
+      case 'invalid-credential':
+      case 'INVALID_LOGIN_CREDENTIALS':
         return const LogInWithEmailAndPasswordFailure(
-          'Incorrect password, please try again.',
+          'Correo o contraseña incorrectos. Verifica tus datos.',
+        );
+      case 'too-many-requests':
+        return const LogInWithEmailAndPasswordFailure(
+          'Demasiados intentos fallidos. Inténtalo más tarde.',
+        );
+      case 'network-request-failed':
+        return const LogInWithEmailAndPasswordFailure(
+          'Sin conexión a internet. Revisa tu red e inténtalo de nuevo.',
         );
       default:
         return const LogInWithEmailAndPasswordFailure();
@@ -96,7 +114,7 @@ class LogInWithEmailAndPasswordFailure implements Exception {
 class LogInWithGoogleFailure implements Exception {
   /// {@macro log_in_with_google_failure}
   const LogInWithGoogleFailure([
-    this.message = 'An unknown exception occurred.',
+    this.message = 'No se pudo iniciar sesión con Google.',
   ]);
 
   /// Create an authentication message
@@ -105,35 +123,39 @@ class LogInWithGoogleFailure implements Exception {
     switch (code) {
       case 'account-exists-with-different-credential':
         return const LogInWithGoogleFailure(
-          'Account exists with different credentials.',
+          'Ya existe una cuenta con ese correo usando otro método de acceso.',
         );
       case 'invalid-credential':
         return const LogInWithGoogleFailure(
-          'The credential received is malformed or has expired.',
+          'La credencial de Google expiró o no es válida.',
         );
       case 'operation-not-allowed':
         return const LogInWithGoogleFailure(
-          'Operation is not allowed.  Please contact support.',
+          'El acceso con Google no está habilitado.',
         );
       case 'user-disabled':
         return const LogInWithGoogleFailure(
-          'This user has been disabled. Please contact support for help.',
+          'Esta cuenta fue deshabilitada. Contacta al administrador.',
         );
       case 'user-not-found':
         return const LogInWithGoogleFailure(
-          'Email is not found, please create an account.',
+          'No encontramos una cuenta asociada a ese correo.',
         );
       case 'wrong-password':
         return const LogInWithGoogleFailure(
-          'Incorrect password, please try again.',
+          'Contraseña incorrecta. Inténtalo de nuevo.',
         );
       case 'invalid-verification-code':
         return const LogInWithGoogleFailure(
-          'The credential verification code received is invalid.',
+          'El código de verificación no es válido.',
         );
       case 'invalid-verification-id':
         return const LogInWithGoogleFailure(
-          'The credential verification ID received is invalid.',
+          'El identificador de verificación no es válido.',
+        );
+      case 'network-request-failed':
+        return const LogInWithGoogleFailure(
+          'Sin conexión a internet. Revisa tu red e inténtalo de nuevo.',
         );
       default:
         return const LogInWithGoogleFailure();

@@ -238,6 +238,15 @@ void main() {
             ),
       ],
     );
+    test('LogInWithEmailAndPasswordFailure.fromCode traduce invalid-credential al español', () {
+      final failure = LogInWithEmailAndPasswordFailure.fromCode(
+        'invalid-credential',
+      );
+      expect(
+        failure.message,
+        'Correo o contraseña incorrectos. Verifica tus datos.',
+      );
+    });
   });
 
   group('SignUpCubit', () {
