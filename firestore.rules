@@ -1,0 +1,243 @@
+rules_version = '2';
+
+// Reglas de seguridad de ZitaConecta.
+//
+// Roles (users/{uid}.role): citizen, admin, departmentHead, municipalWorker.
+// El rol se valida en el servidor para que no dependa solo de la app.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funciones auxiliares ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(uid())).data;
+    }
+
+    function hasProfile() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(uid()));
+    }
+
+    function role() {
+      return profile().role;
+    }
+
+    function isAdmin() {
+      return hasProfile() && role() == 'admin';
+    }
+
+    function isHead() {
+      return hasProfile() && role() == 'departmentHead';
+    }
+
+    function isWorker() {
+      return hasProfile() && role() == 'municipalWorker';
+    }
+
+    function myDepartment() {
+      return profile().departmentId;
+    }
+
+    // Personal (responsable o trabajador) del departamento indicado.
+    function isStaffOf(departmentId) {
+      return (isHead() || isWorker()) &&
+        departmentId != null &&
+        myDepartment() == departmentId;
+    }
+
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data)
+        .affectedKeys().hasOnly(fields);
+    }
+
+    function reportData(reportId) {
+      return get(/databases/$(database)/documents/reports/$(reportId)).data;
+    }
+
+    function canReadReport(report) {
+      return signedIn() && (
+        report.ownerId == uid() ||
+        isAdmin() ||
+        isStaffOf(report.departmentId)
+      );
+    }
+
+    // ---------- Usuarios ----------
+
+    match /users/{userId} {
+      allow read: if signedIn() && (
+        userId == uid() ||
+        isAdmin() ||
+        (isHead() && resource.data.departmentId == myDepartment())
+      );
+
+      // El primer acceso crea un perfil de ciudadano; nadie se asigna un rol.
+      allow create: if signedIn() &&
+        userId == uid() &&
+        request.resource.data.role == 'citizen' &&
+        request.resource.data.departmentId == null;
+
+      // El admin asigna rol y departamento; cada persona edita su nombre.
+      allow update: if isAdmin() ||
+        (signedIn() && userId == uid() && changedOnly(['name']) &&
+          request.resource.data.name is string &&
+          request.resource.data.name.size() <= 100);
+
+      match /notificationReads/{reportId} {
+        allow read, write: if signedIn() && userId == uid();
+      }
+
+      match /commentReads/{reportId} {
+        allow read, write: if signedIn() && userId == uid();
+      }
+    }
+
+    // ---------- Catálogos configurables (solo admin escribe) ----------
+
+    match /departments/{departmentId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /report_settings/{settingId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /report_categories/{categoryId} {
+      allow read: if signedIn();
+      allow write: if isAdmin() &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() >= 2 &&
+        request.resource.data.name.size() <= 60 &&
+        request.resource.data.active is bool;
+    }
+
+    // ---------- Reportes ----------
+
+    match /reports/{reportId} {
+      allow read: if canReadReport(resource.data);
+
+      allow create: if signedIn() &&
+        request.resource.data.ownerId == uid() &&
+        request.resource.data.status == 'received' &&
+        request.resource.data.departmentId == null &&
+        request.resource.data.assignedTo == null;
+
+      allow update: if isAdmin() ||
+        // Responsable: asigna personal y revisa reparaciones de su área.
+        (isHead() && resource.data.departmentId == myDepartment() &&
+          request.resource.data.departmentId == resource.data.departmentId &&
+          request.resource.data.ownerId == resource.data.ownerId) ||
+        // Trabajador asignado: inicia la atención y envía evidencia.
+        (isWorker() && resource.data.assignedTo == uid() &&
+          resource.data.departmentId == myDepartment() &&
+          changedOnly(['status', 'startedAt', 'startedBy',
+            'repairEvidenceId', 'submittedAt']) &&
+          request.resource.data.status in ['inProgress', 'pendingReview']) ||
+        // Ciudadano: confirma o rechaza la solución de su propio reporte.
+        (signedIn() && resource.data.ownerId == uid() &&
+          resource.data.status == 'resolved' &&
+          changedOnly(['status', 'citizenReviewNote', 'citizenReviewedAt']) &&
+          request.resource.data.status in ['closed', 'inProgress']);
+
+      allow delete: if false;
+
+      match /evidences/{evidenceId} {
+        allow read: if canReadReport(reportData(reportId));
+
+        // La foto inicial se crea en el mismo batch que el reporte.
+        allow create: if signedIn() && (
+          (evidenceId == 'initial' &&
+            getAfter(/databases/$(database)/documents/reports/$(reportId))
+              .data.ownerId == uid()) ||
+          (isWorker() && reportData(reportId).assignedTo == uid())
+        );
+
+        allow update, delete: if false;
+      }
+
+      match /comments/{commentId} {
+        allow read: if canReadReport(reportData(reportId));
+        allow create: if canReadReport(reportData(reportId)) &&
+          request.resource.data.authorId == uid() &&
+          request.resource.data.text is string &&
+          request.resource.data.text.size() > 0 &&
+          request.resource.data.text.size() <= 500;
+        allow update, delete: if false;
+      }
+
+      // Aportaciones de vecinos sobre una incidencia publicada.
+      match /community_updates/{authorId} {
+        allow read: if signedIn() && (
+          authorId == uid() ||
+          isAdmin() ||
+          isStaffOf(reportData(reportId).departmentId)
+        );
+        allow create, update: if (signedIn() && authorId == uid() &&
+            request.resource.data.authorId == uid() &&
+            request.resource.data.status == 'pending') ||
+          ((isAdmin() || isStaffOf(reportData(reportId).departmentId)) &&
+            changedOnly(['status', 'reviewedAt']));
+      }
+
+      match /priority_review/{docId} {
+        allow read, write: if isAdmin() ||
+          isStaffOf(reportData(reportId).departmentId);
+      }
+    }
+
+    // ---------- Información pública de incidencias ----------
+
+    // Resumen público, sin datos personales del ciudadano.
+    match /incident_profiles/{reportId} {
+      allow read: if signedIn();
+      allow create: if isAdmin() ||
+        (isHead() && request.resource.data.departmentId == myDepartment());
+      allow update: if isAdmin() ||
+        isStaffOf(resource.data.departmentId) ||
+        // Sincroniza el estatus cuando el ciudadano confirma la solución.
+        (signedIn() && reportData(reportId).ownerId == uid() &&
+          changedOnly(['status', 'updatedAt']));
+    }
+
+    // Marcadores del mapa: ubicación redondeada y categoría.
+    match /public_incidents/{reportId} {
+      allow read: if signedIn();
+      allow create: if isAdmin();
+      allow update: if isAdmin() ||
+        isStaffOf(reportData(reportId).departmentId) ||
+        // "También me afecta": solo suma uno al contador.
+        (signedIn() && changedOnly(['confirmationCount']) &&
+          request.resource.data.confirmationCount ==
+            resource.data.confirmationCount + 1) ||
+        // El dueño cierra el marcador al confirmar la solución.
+        (signedIn() && reportData(reportId).ownerId == uid() &&
+          changedOnly(['isOpen']) && request.resource.data.isOpen == false);
+
+      match /confirmations/{userId} {
+        allow read: if signedIn() && userId == uid();
+        allow create: if signedIn() && userId == uid();
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------- Avisos push ----------
+
+    // Solo la Cloud Function (Admin SDK) lee los tokens.
+    match /pushTokens/{deviceId} {
+      allow read: if false;
+      allow create, update: if signedIn() &&
+        request.resource.data.uid == uid();
+      allow delete: if signedIn() && resource.data.uid == uid();
+    }
+  }
+}

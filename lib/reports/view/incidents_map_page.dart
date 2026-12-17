@@ -25,7 +25,9 @@ class _IncidentsMapPageState extends State<IncidentsMapPage> {
         stream: _incidents,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('No se pudieron cargar las incidencias.'));
+            return const Center(
+              child: Text('No se pudieron cargar las incidencias.'),
+            );
           }
           final documents = snapshot.data?.docs;
           if (documents == null) {
@@ -86,7 +88,9 @@ class _IncidentsMapPageState extends State<IncidentsMapPage> {
               if (markers.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(8),
-                  child: Text('No hay incidencias publicadas para este filtro.'),
+                  child: Text(
+                    'No hay incidencias publicadas para este filtro.',
+                  ),
                 ),
               Expanded(
                 child: Stack(
@@ -113,7 +117,9 @@ class _IncidentsMapPageState extends State<IncidentsMapPage> {
                         color: Colors.white,
                         child: TextButton(
                           onPressed: () => launchUrl(
-                            Uri.parse('https://www.openstreetmap.org/copyright'),
+                            Uri.parse(
+                              'https://www.openstreetmap.org/copyright',
+                            ),
                             mode: LaunchMode.externalApplication,
                           ),
                           child: const Text('© OpenStreetMap contributors'),

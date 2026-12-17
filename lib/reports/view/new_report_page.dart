@@ -300,8 +300,9 @@ class _NewReportPageState extends State<NewReportPage> {
       );
       if (mounted) Navigator.pop(context);
     } on FirebaseException catch (error) {
-      if (mounted)
+      if (mounted) {
         _showMessage('No se pudo registrar el reporte (${error.code}).');
+      }
     } catch (_) {
       if (mounted) _showMessage('No se pudo registrar el reporte.');
     } finally {
