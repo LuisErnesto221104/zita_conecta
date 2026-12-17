@@ -1,14 +1,17 @@
 # ZitaConecta
 
-Aplicación móvil en Flutter para que la ciudadanía reporte problemas urbanos
-(baches, alumbrado, basura, fugas de agua, señalización, parques) y dé
-seguimiento a cada folio hasta que el municipio lo resuelve.
+Aplicación multiplataforma en Flutter para que la ciudadanía de Zitácuaro reporte
+problemas urbanos (baches, alumbrado, basura, fugas de agua, señalización,
+parques) y dé seguimiento a cada folio hasta que el municipio lo resuelve.
 
 ## Funcionalidades
 
-- **Registro e inicio de sesión** con correo y contraseña o con Google.
-  Recuperación y cambio de contraseña, edición del nombre y verificación del
-  correo.
+- **Registro e inicio de sesión** con correo y contraseña o con Google (móvil y
+  web). Recuperación y cambio de contraseña, edición del nombre, verificación del
+  correo y mensajes de error traducidos al español (incluido `invalid-credential`).
+- **Interfaz minimalista cálida:** tipografía local **Plus Jakarta Sans**
+  integrada en `assets/fonts/` (funciona también sin internet) y paleta cálida en
+  terracota (`#C2410C`), carbón espresso (`#1C1917`) y crema piedra (`#FAF8F5`).
 - **Reportes con evidencia:** foto, descripción, categoría y ubicación (GPS o
   punto en el mapa). Cada reporte recibe un folio `REP-…`.
 - **Asistente con IA:** al tomar la foto, una Cloud Function sugiere la
@@ -20,7 +23,7 @@ seguimiento a cada folio hasta que el municipio lo resuelve.
 - **Detección de duplicados:** antes de enviar, la app muestra incidencias
   cercanas de la misma categoría y permite indicar «También me afecta».
 - **Seguimiento por estatus**, con catálogos de categorías y estatus que
-  configura el administrador.
+  configura el administrador, minimapa de ubicación y botón «Cómo llegar».
 - **Comentarios en tiempo real** por reporte, con autor, rol, contador de no
   leídos y aviso push al dueño del reporte.
 - **Reportes sin conexión:** se guardan en el teléfono y se envían al
@@ -41,17 +44,21 @@ seguimiento a cada folio hasta que el municipio lo resuelve.
 ## Estructura
 
 ```
+assets/fonts/     Tipografía local Plus Jakarta Sans (400–800)
+docs/             Documentación técnica, diagramas UML y guía de estudio
 lib/
-  app/        Arranque, BLoC de sesión y rutas
-  login/      Inicio de sesión
-  sign_up/    Registro
-  home/       Panel por rol
-  reports/    Reportes, mapa, comentarios, IA y privacidad
-  admin/      Administración, catálogos y estadísticas
-  users/      Perfil de usuario
-packages/     Repositorio de autenticación, validaciones y caché
-functions/    Cloud Functions (avisos push y asistente con IA)
-firestore.rules  Reglas de seguridad de Firestore
+  app/            Arranque, BLoC de sesión y rutas
+  login/          Inicio de sesión
+  sign_up/        Registro de cuenta
+  home/           Panel por rol
+  reports/        Reportes, mapa, comentarios, IA y privacidad
+  admin/          Administración, catálogos y estadísticas
+  users/          Perfil de usuario
+  theme.dart      Tema minimalista Material 3 (terracota y crema piedra)
+packages/         Repositorio de autenticación, validaciones y caché
+functions/        Cloud Functions (avisos push y asistente con IA)
+firestore.rules   Reglas de seguridad de Firestore por rol
+web/              Configuración Web/PWA y Google Sign-In
 ```
 
 ## Puesta en marcha
@@ -64,25 +71,43 @@ flutter run
 El escudo de privacidad usa Google ML Kit. En iOS, ML Kit requiere
 `platform :ios, '15.5'` o superior en `ios/Podfile`.
 
-### Cloud Functions
+## Estado actual y despliegue en Firebase (`zitaconecta`)
+
+Todo el código de las ramas (`main` y `feature/mejoras-rubrica`), el rediseño
+minimalista, la configuración Web y las pruebas ya están **unificados y
+verificados en `main`**.
+
+> **Único paso pendiente en Firebase:** publicar las nuevas reglas de seguridad
+> [`firestore.rules`](firestore.rules) en el proyecto `zitaconecta` para habilitar
+> en el servidor la edición de nombre en perfil, la colección `report_categories`
+> y las marcas de lectura `commentReads` (y opcionalmente desplegar
+> `functions/` cuando se configure `ANTHROPIC_API_KEY`).
+
+### 1. Publicar las nuevas reglas de Firestore (pendiente)
+
+Con una cuenta con rol **Editor** o **Propietario** en el proyecto `zitaconecta`:
+
+```bash
+npx -y firebase-tools@latest deploy --only firestore:rules --project zitaconecta
+```
+
+*(También se puede pegar el contenido de `firestore.rules` directamente en la
+pestaña **Firestore Database → Reglas** de la consola de Firebase y pulsar
+**Publicar**).*
+
+### 2. Cloud Functions (opcional, requiere plan Blaze y llave de IA)
 
 ```bash
 cd functions
 npm install
-firebase functions:secrets:set ANTHROPIC_API_KEY
-firebase deploy --only functions
+npx -y firebase-tools@latest functions:secrets:set ANTHROPIC_API_KEY --project zitaconecta
+npx -y firebase-tools@latest deploy --only functions --project zitaconecta
 ```
-
-### Reglas de Firestore
-
-```bash
-firebase deploy --only firestore:rules
-```
-
-Antes del primer despliegue, compara `firestore.rules` con las reglas que ya
-están en la consola de Firebase: este despliegue las reemplaza.
 
 ## Pruebas
+
+El proyecto cuenta con **38 pruebas automáticas** (unitarias, de BLoC/Cubit y de
+widgets) además de verificación estática sin errores ni avisos:
 
 ```bash
 flutter analyze
