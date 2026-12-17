@@ -540,7 +540,7 @@ class _NewReportPageState extends State<NewReportPage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE5F5F1),
+                        color: colors.secondaryContainer,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -658,7 +658,7 @@ class _NewReportPageState extends State<NewReportPage> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFE5F5F1),
+        color: colors.secondaryContainer,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(

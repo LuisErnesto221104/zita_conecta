@@ -192,8 +192,8 @@ class _MyReportsPageState extends State<MyReportsPage> {
               return Card(
                 child: ListTile(
                   leading: const Icon(
-                    Icons.assignment,
-                    color: Color(0xFF0D9488),
+                    Icons.assignment_outlined,
+                    color: Color(0xFF0F766E),
                   ),
 
                   title: Text(report['category'] as String),

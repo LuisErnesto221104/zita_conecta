@@ -105,32 +105,47 @@ class _OfflineStatusBannerState extends State<OfflineStatusBanner> {
       duration: const Duration(milliseconds: 200),
       child: text == null
           ? const SizedBox(width: double.infinity)
-          : Material(
-              color: _online
-                  ? const Color(0xFFE5F5F1)
-                  : const Color(0xFFFFF1D6),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
+          : Container(
+              decoration: BoxDecoration(
+                color: _online
+                    ? const Color(0xFFECFDF5)
+                    : const Color(0xFFFFFBEB),
+                border: Border(
+                  bottom: BorderSide(
+                    color: _online
+                        ? const Color(0xFFA7F3D0)
+                        : const Color(0xFFFDE68A),
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      _online ? Icons.cloud_upload_outlined : Icons.cloud_off,
-                      color: _online
-                          ? const Color(0xFF0D9488)
-                          : const Color(0xFF9A5B00),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(text)),
-                    if (_pending > 0)
-                      Badge.count(
-                        count: _pending,
-                        backgroundColor: const Color(0xFF9A5B00),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    _online
+                        ? Icons.cloud_upload_outlined
+                        : Icons.cloud_off_outlined,
+                    size: 19,
+                    color: _online
+                        ? const Color(0xFF0F766E)
+                        : const Color(0xFF92400E),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                  if (_pending > 0)
+                    Badge.count(
+                      count: _pending,
+                      backgroundColor: const Color(0xFF92400E),
+                    ),
+                ],
               ),
             ),
     );

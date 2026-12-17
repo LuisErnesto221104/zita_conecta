@@ -74,8 +74,8 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
               return Card(
                 child: ListTile(
                   leading: const Icon(
-                    Icons.assignment_late,
-                    color: Color(0xFF0D9488),
+                    Icons.assignment_late_outlined,
+                    color: Color(0xFF0F766E),
                   ),
                   title: Text(report['category'] as String),
                   subtitle: Text(
@@ -349,10 +349,13 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: saving ? null : () => review(reject: true),
-            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
-            label: const Text(
+            icon: Icon(
+              Icons.cancel_outlined,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            label: Text(
               'Rechazar reporte',
-              style: TextStyle(color: Colors.red),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
         ],
@@ -374,7 +377,7 @@ class _AiReviewNote extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return Card(
-      color: flagged ? colors.errorContainer : const Color(0xFFE5F5F1),
+      color: flagged ? colors.errorContainer : colors.secondaryContainer,
       child: ListTile(
         leading: Icon(
           flagged ? Icons.report_gmailerrorred_outlined : Icons.auto_awesome,

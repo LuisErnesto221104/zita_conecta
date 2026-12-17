@@ -117,7 +117,11 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
             ),
           if (user != null && usesPassword && !user.emailVerified)
             Card(
-              color: const Color(0xFFFFF1D6),
+              color: const Color(0xFFFFFBEB),
+              shape: RoundedRectangleBorder(
+                side: const BorderSide(color: Color(0xFFFDE68A)),
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
