@@ -138,6 +138,10 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
   void initState() {
     super.initState();
     photo = reportRepository.getInitialPhoto(widget.reportId);
+    final suggested = widget.report['suggestedPriority'];
+    if (suggested is String && incidentPriorities.containsKey(suggested)) {
+      _priority = suggested;
+    }
     departments = adminRepository.watchDepartments();
   }
 
@@ -245,6 +249,11 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
           Text(widget.report['folio'] as String),
           const SizedBox(height: 12),
           Text(widget.report['description'] as String),
+          if (widget.report['aiFlagged'] == true ||
+              widget.report['suggestedPriority'] is String) ...[
+            const SizedBox(height: 12),
+            _AiReviewNote(report: widget.report),
+          ],
           const SizedBox(height: 16),
           Card(
             child: ListTile(
@@ -352,6 +361,44 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Aviso del asistente con IA para quien valida el reporte.
+class _AiReviewNote extends StatelessWidget {
+  const _AiReviewNote({required this.report});
+
+  final Map<String, dynamic> report;
+
+  @override
+  Widget build(BuildContext context) {
+    final flagged = report['aiFlagged'] == true;
+    final priority = incidentPriorities[report['suggestedPriority']];
+    final colors = Theme.of(context).colorScheme;
+
+    return Card(
+      color: flagged ? colors.errorContainer : const Color(0xFFE5F5F1),
+      child: ListTile(
+        leading: Icon(
+          flagged ? Icons.report_gmailerrorred_outlined : Icons.auto_awesome,
+          color: flagged ? colors.onErrorContainer : colors.secondary,
+        ),
+        title: Text(
+          flagged
+              ? 'El asistente con IA marcó esta foto para revisión'
+              : 'Sugerencia del asistente con IA',
+        ),
+        subtitle: Text(
+          [
+            if (flagged)
+              'La IA consideró que la foto no muestra un problema urbano o es '
+                  'inapropiada, pero el ciudadano decidió enviarla.',
+            if (priority != null) 'Prioridad sugerida: $priority.',
+            'Tú decides la prioridad final.',
+          ].join(' '),
+        ),
       ),
     );
   }

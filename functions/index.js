@@ -48,3 +48,4 @@ exports.notifyReportStatus = onDocumentUpdated(
     }
   },
 );
+exports.suggestReport = require("./report_assistant").suggestReport;
