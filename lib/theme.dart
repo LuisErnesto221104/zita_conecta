@@ -3,46 +3,48 @@ import 'package:flutter/services.dart';
 
 const _fontFamily = 'PlusJakartaSans';
 
-// Paleta minimalista: grafito neutro, blanco piedra y acento salvia/pino sobrio.
-const _charcoal = Color(0xFF111827);
-const _slate = Color(0xFF64748B);
-const _accent = Color(0xFF0F766E);
-const _accentSoft = Color(0xFFECFDF5);
-const _background = Color(0xFFF8FAFC);
+// Paleta minimalista cálida (100% libre de azules):
+// Terracota tostado, carbón espresso y crema piedra.
+const _espresso = Color(0xFF1C1917);
+const _warmGray = Color(0xFF78716C);
+const _terracotta = Color(0xFFC2410C);
+const _terracottaDeep = Color(0xFF9A3412);
+const _terracottaSoft = Color(0xFFFFF1E6);
+const _creamBackground = Color(0xFFFAF8F5);
 const _surface = Color(0xFFFFFFFF);
-const _surfaceSubtle = Color(0xFFF1F5F9);
-const _border = Color(0xFFE2E8F0);
-const _error = Color(0xFFDC2626);
+const _sandSubtle = Color(0xFFF4F0EA);
+const _warmBorder = Color(0xFFE7E2DA);
+const _error = Color(0xFFB91C1C);
 const _errorSoft = Color(0xFFFEF2F2);
 
 final _colorScheme = ColorScheme.fromSeed(
-  seedColor: _accent,
+  seedColor: _terracotta,
   brightness: Brightness.light,
 ).copyWith(
-  primary: _charcoal,
+  primary: _terracotta,
   onPrimary: Colors.white,
-  primaryContainer: _surfaceSubtle,
-  onPrimaryContainer: _charcoal,
-  secondary: _accent,
+  primaryContainer: _terracottaSoft,
+  onPrimaryContainer: const Color(0xFF7C2D12),
+  secondary: _terracottaDeep,
   onSecondary: Colors.white,
-  secondaryContainer: _accentSoft,
-  onSecondaryContainer: const Color(0xFF064E3B),
-  tertiary: const Color(0xFF334155),
+  secondaryContainer: _terracottaSoft,
+  onSecondaryContainer: const Color(0xFF7C2D12),
+  tertiary: const Color(0xFF57534E),
   onTertiary: Colors.white,
-  tertiaryContainer: _surfaceSubtle,
-  onTertiaryContainer: _charcoal,
+  tertiaryContainer: _sandSubtle,
+  onTertiaryContainer: _espresso,
   surface: _surface,
-  onSurface: _charcoal,
-  onSurfaceVariant: _slate,
+  onSurface: _espresso,
+  onSurfaceVariant: _warmGray,
   surfaceContainerLowest: _surface,
-  surfaceContainerLow: _background,
-  surfaceContainer: _surfaceSubtle,
-  outline: const Color(0xFFCBD5E1),
-  outlineVariant: _border,
+  surfaceContainerLow: _creamBackground,
+  surfaceContainer: _sandSubtle,
+  outline: const Color(0xFFD6D0C4),
+  outlineVariant: _warmBorder,
   error: _error,
   onError: Colors.white,
   errorContainer: _errorSoft,
-  onErrorContainer: const Color(0xFF991B1B),
+  onErrorContainer: const Color(0xFF7F1D1D),
 );
 
 const _textTheme = TextTheme(
@@ -51,72 +53,72 @@ const _textTheme = TextTheme(
     fontWeight: FontWeight.w700,
     letterSpacing: -0.8,
     height: 1.2,
-    color: _charcoal,
+    color: _espresso,
   ),
   headlineMedium: TextStyle(
     fontSize: 24,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.6,
     height: 1.25,
-    color: _charcoal,
+    color: _espresso,
   ),
   headlineSmall: TextStyle(
     fontSize: 20,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.4,
     height: 1.3,
-    color: _charcoal,
+    color: _espresso,
   ),
   titleLarge: TextStyle(
     fontSize: 18,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.3,
     height: 1.35,
-    color: _charcoal,
+    color: _espresso,
   ),
   titleMedium: TextStyle(
     fontSize: 15,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.15,
     height: 1.4,
-    color: _charcoal,
+    color: _espresso,
   ),
   titleSmall: TextStyle(
     fontSize: 13.5,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.1,
     height: 1.4,
-    color: _charcoal,
+    color: _espresso,
   ),
   bodyLarge: TextStyle(
     fontSize: 15,
     fontWeight: FontWeight.w400,
     height: 1.5,
-    color: _charcoal,
+    color: _espresso,
   ),
   bodyMedium: TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.45,
-    color: _charcoal,
+    color: _espresso,
   ),
   bodySmall: TextStyle(
     fontSize: 12.5,
     fontWeight: FontWeight.w400,
     height: 1.4,
-    color: _slate,
+    color: _warmGray,
   ),
   labelLarge: TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.1,
-    color: _charcoal,
+    color: _espresso,
   ),
   labelMedium: TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w500,
     letterSpacing: 0.1,
-    color: _slate,
+    color: _warmGray,
   ),
 );
 
@@ -125,36 +127,36 @@ final theme = ThemeData(
   fontFamily: _fontFamily,
   colorScheme: _colorScheme,
   textTheme: _textTheme,
-  scaffoldBackgroundColor: _background,
-  dividerColor: _border,
+  scaffoldBackgroundColor: _creamBackground,
+  dividerColor: _warmBorder,
   dividerTheme: const DividerThemeData(
-    color: _border,
+    color: _warmBorder,
     thickness: 1,
     space: 1,
   ),
   appBarTheme: const AppBarTheme(
     backgroundColor: _surface,
-    foregroundColor: _charcoal,
+    foregroundColor: _espresso,
     systemOverlayStyle: SystemUiOverlayStyle.dark,
     titleTextStyle: TextStyle(
       fontFamily: _fontFamily,
       fontSize: 17,
       fontWeight: FontWeight.w600,
       letterSpacing: -0.3,
-      color: _charcoal,
+      color: _espresso,
     ),
-    iconTheme: IconThemeData(color: _charcoal, size: 21),
-    actionsIconTheme: IconThemeData(color: _charcoal, size: 21),
+    iconTheme: IconThemeData(color: _espresso, size: 21),
+    actionsIconTheme: IconThemeData(color: _espresso, size: 21),
     centerTitle: false,
     elevation: 0,
     scrolledUnderElevation: 0,
     surfaceTintColor: Colors.transparent,
-    shape: Border(bottom: BorderSide(color: _border)),
+    shape: Border(bottom: BorderSide(color: _warmBorder)),
   ),
   tabBarTheme: const TabBarThemeData(
-    labelColor: _charcoal,
-    unselectedLabelColor: _slate,
-    indicatorColor: _charcoal,
+    labelColor: _terracotta,
+    unselectedLabelColor: _warmGray,
+    indicatorColor: _terracotta,
     dividerColor: Colors.transparent,
     labelStyle: TextStyle(
       fontFamily: _fontFamily,
@@ -173,57 +175,57 @@ final theme = ThemeData(
     elevation: 0,
     margin: const EdgeInsets.only(bottom: 10),
     shape: RoundedRectangleBorder(
-      side: const BorderSide(color: _border),
+      side: const BorderSide(color: _warmBorder),
       borderRadius: BorderRadius.circular(16),
     ),
   ),
   listTileTheme: const ListTileThemeData(
-    iconColor: _slate,
-    textColor: _charcoal,
+    iconColor: _warmGray,
+    textColor: _espresso,
     titleTextStyle: TextStyle(
       fontFamily: _fontFamily,
       fontSize: 14.5,
       fontWeight: FontWeight.w600,
       letterSpacing: -0.15,
-      color: _charcoal,
+      color: _espresso,
     ),
     subtitleTextStyle: TextStyle(
       fontFamily: _fontFamily,
       fontSize: 13,
       fontWeight: FontWeight.w400,
       height: 1.4,
-      color: _slate,
+      color: _warmGray,
     ),
   ),
   inputDecorationTheme: InputDecorationThemeData(
     filled: true,
     fillColor: _surface,
-    hintStyle: const TextStyle(color: _slate, fontSize: 14),
+    hintStyle: const TextStyle(color: _warmGray, fontSize: 14),
     labelStyle: const TextStyle(
-      color: _slate,
+      color: _warmGray,
       fontSize: 14,
       fontWeight: FontWeight.w500,
     ),
     floatingLabelStyle: const TextStyle(
-      color: _charcoal,
+      color: _terracotta,
       fontSize: 13,
       fontWeight: FontWeight.w600,
     ),
-    prefixIconColor: _slate,
-    suffixIconColor: _slate,
+    prefixIconColor: _warmGray,
+    suffixIconColor: _warmGray,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    border: _outline(_border),
-    enabledBorder: _outline(_border),
-    focusedBorder: _outline(_charcoal, width: 1.4),
+    border: _outline(_warmBorder),
+    enabledBorder: _outline(_warmBorder),
+    focusedBorder: _outline(_terracotta, width: 1.5),
     errorBorder: _outline(_error),
-    focusedErrorBorder: _outline(_error, width: 1.4),
+    focusedErrorBorder: _outline(_error, width: 1.5),
   ),
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
-      backgroundColor: _charcoal,
+      backgroundColor: _terracotta,
       foregroundColor: Colors.white,
-      disabledBackgroundColor: _surfaceSubtle,
-      disabledForegroundColor: _slate,
+      disabledBackgroundColor: _sandSubtle,
+      disabledForegroundColor: _warmGray,
       elevation: 0,
       minimumSize: const Size(0, 46),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -238,6 +240,10 @@ final theme = ThemeData(
   ),
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
+      backgroundColor: _terracotta,
+      foregroundColor: Colors.white,
+      disabledBackgroundColor: _sandSubtle,
+      disabledForegroundColor: _warmGray,
       elevation: 0,
       minimumSize: const Size(0, 46),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -252,10 +258,10 @@ final theme = ThemeData(
   ),
   outlinedButtonTheme: OutlinedButtonThemeData(
     style: OutlinedButton.styleFrom(
-      foregroundColor: _charcoal,
+      foregroundColor: _espresso,
       minimumSize: const Size(0, 46),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      side: const BorderSide(color: _border),
+      side: const BorderSide(color: _warmBorder),
       textStyle: const TextStyle(
         fontFamily: _fontFamily,
         fontSize: 14,
@@ -267,7 +273,7 @@ final theme = ThemeData(
   ),
   textButtonTheme: TextButtonThemeData(
     style: TextButton.styleFrom(
-      foregroundColor: _charcoal,
+      foregroundColor: _terracottaDeep,
       textStyle: const TextStyle(
         fontFamily: _fontFamily,
         fontSize: 13.5,
@@ -277,39 +283,39 @@ final theme = ThemeData(
     ),
   ),
   chipTheme: ChipThemeData(
-    backgroundColor: _surfaceSubtle,
-    selectedColor: _accentSoft,
-    side: const BorderSide(color: _border),
+    backgroundColor: _sandSubtle,
+    selectedColor: _terracottaSoft,
+    side: const BorderSide(color: _warmBorder),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     labelStyle: const TextStyle(
       fontFamily: _fontFamily,
       fontSize: 12.5,
       fontWeight: FontWeight.w500,
-      color: _charcoal,
+      color: _espresso,
     ),
   ),
   floatingActionButtonTheme: FloatingActionButtonThemeData(
-    backgroundColor: _charcoal,
+    backgroundColor: _terracotta,
     foregroundColor: Colors.white,
     elevation: 1,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
   ),
   progressIndicatorTheme: const ProgressIndicatorThemeData(
-    color: _accent,
-    linearTrackColor: _surfaceSubtle,
+    color: _terracotta,
+    linearTrackColor: _sandSubtle,
   ),
   dialogTheme: DialogThemeData(
     backgroundColor: _surface,
     surfaceTintColor: Colors.transparent,
     elevation: 0,
     shape: RoundedRectangleBorder(
-      side: const BorderSide(color: _border),
+      side: const BorderSide(color: _warmBorder),
       borderRadius: BorderRadius.circular(20),
     ),
   ),
   snackBarTheme: SnackBarThemeData(
     behavior: SnackBarBehavior.floating,
-    backgroundColor: _charcoal,
+    backgroundColor: _espresso,
     elevation: 0,
     contentTextStyle: const TextStyle(
       fontFamily: _fontFamily,

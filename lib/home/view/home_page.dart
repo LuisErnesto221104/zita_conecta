@@ -355,7 +355,7 @@ class _ModuleCard extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: colors.surfaceContainer,
+            color: colors.secondaryContainer,
             borderRadius: BorderRadius.circular(11),
           ),
           child: Icon(icon, color: colors.primary, size: 20),

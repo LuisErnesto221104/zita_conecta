@@ -108,12 +108,12 @@ class _OfflineStatusBannerState extends State<OfflineStatusBanner> {
           : Container(
               decoration: BoxDecoration(
                 color: _online
-                    ? const Color(0xFFECFDF5)
+                    ? const Color(0xFFFFF1E6)
                     : const Color(0xFFFFFBEB),
                 border: Border(
                   bottom: BorderSide(
                     color: _online
-                        ? const Color(0xFFA7F3D0)
+                        ? const Color(0xFFFED7AA)
                         : const Color(0xFFFDE68A),
                   ),
                 ),
@@ -127,7 +127,7 @@ class _OfflineStatusBannerState extends State<OfflineStatusBanner> {
                         : Icons.cloud_off_outlined,
                     size: 19,
                     color: _online
-                        ? const Color(0xFF0F766E)
+                        ? const Color(0xFFC2410C)
                         : const Color(0xFF92400E),
                   ),
                   const SizedBox(width: 10),
