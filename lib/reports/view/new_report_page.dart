@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:zita_conecta/reports/incident_repository.dart';
+import 'package:zita_conecta/reports/privacy/privacy_review_page.dart';
 import 'package:zita_conecta/reports/report_assistant.dart';
 import 'package:zita_conecta/reports/report_category_catalog.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
@@ -76,13 +77,21 @@ class _NewReportPageState extends State<NewReportPage> {
 
       final bytes = await file.readAsBytes();
       if (!mounted) return;
+      if (bytes.isEmpty) {
+        _showMessage('Selecciona una foto válida.');
+        return;
+      }
 
-      if (bytes.isEmpty || bytes.length > _maxPhotoBytes) {
+      // Escudo de privacidad: difumina rostros y placas antes de usar la foto.
+      final protected = await PrivacyReviewPage.open(context, bytes);
+      if (protected == null || !mounted) return;
+
+      if (protected.length > _maxPhotoBytes) {
         _showMessage('Selecciona una foto válida de hasta 300 KB.');
         return;
       }
 
-      _setPhoto(bytes);
+      _setPhoto(protected);
     } catch (_) {
       if (mounted) _showMessage('No se pudo obtener la fotografía.');
     } finally {
