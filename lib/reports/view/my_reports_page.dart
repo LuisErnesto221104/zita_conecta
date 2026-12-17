@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
+import 'package:zita_conecta/reports/view/offline_status_banner.dart';
+import 'package:zita_conecta/reports/view/report_location_card.dart';
 
 class MyReportsPage extends StatefulWidget {
   const MyReportsPage({super.key, required this.userId});
@@ -112,10 +114,44 @@ class _MyReportsPageState extends State<MyReportsPage> {
     }
   }
 
+  void _showLocation(Map<String, dynamic> report) {
+    final location = report['location'];
+    if (location is! GeoPoint) return;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${report['folio']} · ${report['category']}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              ReportLocationCard(
+                latitude: location.latitude,
+                longitude: location.longitude,
+                title: 'Ubicación que reportaste',
+                showDirections: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Mis reportes')),
+      bottomNavigationBar: SafeArea(
+        child: OfflineStatusBanner(citizenId: widget.userId),
+      ),
 
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: reports,
@@ -168,7 +204,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
                           documents[index].id,
                           report['repairEvidenceId'] as String,
                         )
-                      : null,
+                      : () => _showLocation(report),
 
                   subtitle: Text(
                     '${report['folio']}\n'

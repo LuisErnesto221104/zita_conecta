@@ -183,8 +183,9 @@ class _IncidentDetailPageState extends State<IncidentDetailPage> {
                         stream: _confirmation,
                         builder: (context, support) {
                           final confirmed = support.data?.exists == true;
-                          if (!open && !confirmed)
+                          if (!open && !confirmed) {
                             return const SizedBox.shrink();
+                          }
 
                           return FilledButton.icon(
                             onPressed:
@@ -301,8 +302,9 @@ class _IncidentUpdateFormState extends State<_IncidentUpdateForm> {
     } on StateError catch (error) {
       if (mounted) _message(error.message);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         _message('No se pudo enviar la aportación. Revisa tu conexión.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -2,19 +2,15 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:zita_conecta/reports/report_category_catalog.dart';
 import 'dart:async';
 
 class ReportRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  static const categories = [
-    'Baches',
-    'Alumbrado público',
-    'Basura',
-    'Fugas de agua',
-    'Señalización',
-    'Parques y jardines',
-  ];
+  /// Categorías iniciales. El catálogo vigente vive en Firestore
+  /// (ver [ReportCategoryCatalog]).
+  static const categories = defaultReportCategories;
 
   Future<String> createReport({
     required String userId,
@@ -23,6 +19,8 @@ class ReportRepository {
     required double latitude,
     required double longitude,
     required Uint8List image,
+    String? suggestedPriority,
+    bool aiFlagged = false,
     void Function(Object error)? onSyncError,
   }) async {
     final document = _firestore.collection('reports').doc();
@@ -40,6 +38,8 @@ class ReportRepository {
       'createdAt': FieldValue.serverTimestamp(),
       'departmentId': null,
       'assignedTo': null,
+      'suggestedPriority': ?suggestedPriority,
+      if (aiFlagged) 'aiFlagged': true,
     });
 
     batch.set(document.collection('evidences').doc('initial'), {

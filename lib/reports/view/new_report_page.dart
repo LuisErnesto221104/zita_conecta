@@ -2,17 +2,24 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:zita_conecta/reports/incident_repository.dart';
+import 'package:zita_conecta/reports/privacy/privacy_review_page.dart';
+import 'package:zita_conecta/reports/report_assistant.dart';
+import 'package:zita_conecta/reports/report_category_catalog.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
+import 'package:zita_conecta/reports/view/offline_status_banner.dart';
 import 'package:zita_conecta/reports/view/report_location_picker_page.dart';
 
 class NewReportPage extends StatefulWidget {
-  const NewReportPage({super.key, required this.userId});
+  const NewReportPage({super.key, required this.userId, this.assistant});
 
   final String userId;
+  final ReportAssistant? assistant;
 
   @override
   State<NewReportPage> createState() => _NewReportPageState();
@@ -24,6 +31,8 @@ class _NewReportPageState extends State<NewReportPage> {
   final _repository = ReportRepository();
   final _picker = ImagePicker();
   final _description = TextEditingController();
+  late final _categories = ReportCategoryCatalog().watchActiveNames();
+  late final _assistant = widget.assistant ?? ReportAssistant();
 
   String? _category;
   Uint8List? _photo;
@@ -33,6 +42,13 @@ class _NewReportPageState extends State<NewReportPage> {
   bool _choosingLocation = false;
   bool _pickingPhoto = false;
   bool _saving = false;
+
+  // Asistente con IA.
+  bool _analyzing = false;
+  int _analysisId = 0;
+  ReportSuggestion? _suggestion;
+  bool _suggestionApplied = false;
+  bool _aiFlagged = false;
 
   bool get _busy => _locating || _choosingLocation || _pickingPhoto || _saving;
 
@@ -63,18 +79,85 @@ class _NewReportPageState extends State<NewReportPage> {
 
       final bytes = await file.readAsBytes();
       if (!mounted) return;
+      if (bytes.isEmpty) {
+        _showMessage('Selecciona una foto válida.');
+        return;
+      }
 
-      if (bytes.isEmpty || bytes.length > _maxPhotoBytes) {
+      // Escudo de privacidad: difumina rostros y placas antes de usar la foto.
+      final protected = await PrivacyReviewPage.open(context, bytes);
+      if (protected == null || !mounted) return;
+
+      if (protected.length > _maxPhotoBytes) {
         _showMessage('Selecciona una foto válida de hasta 300 KB.');
         return;
       }
 
-      setState(() => _photo = bytes);
+      _setPhoto(protected);
     } catch (_) {
       if (mounted) _showMessage('No se pudo obtener la fotografía.');
     } finally {
       if (mounted) setState(() => _pickingPhoto = false);
     }
+  }
+
+  void _setPhoto(Uint8List bytes) {
+    setState(() {
+      _photo = bytes;
+      _suggestion = null;
+      _suggestionApplied = false;
+      _aiFlagged = false;
+    });
+    _analyzePhoto(bytes);
+  }
+
+  Future<List<String>> _currentCategories() async {
+    try {
+      return await ReportCategoryCatalog().watchActiveNames().first.timeout(
+        const Duration(seconds: 3),
+      );
+    } catch (_) {
+      return defaultReportCategories;
+    }
+  }
+
+  /// Pide al asistente con IA una sugerencia para la foto. Sin conexión o si
+  /// el servicio falla, el ciudadano llena el reporte a mano.
+  Future<void> _analyzePhoto(Uint8List bytes) async {
+    final id = ++_analysisId;
+    setState(() => _analyzing = true);
+
+    final categories = await _currentCategories();
+    final suggestion = await _assistant.suggest(
+      photo: bytes,
+      categories: categories,
+    );
+    if (!mounted || id != _analysisId) return;
+
+    setState(() {
+      _analyzing = false;
+      _suggestion = suggestion;
+    });
+  }
+
+  void _applySuggestion(ReportSuggestion suggestion) {
+    setState(() {
+      if (suggestion.category != null) _category = suggestion.category;
+      if (suggestion.description.isNotEmpty &&
+          _description.text.trim().isEmpty) {
+        _description.text = suggestion.description;
+      }
+      _suggestionApplied = true;
+    });
+  }
+
+  void _discardRejectedPhoto() {
+    _analysisId++;
+    setState(() {
+      _photo = null;
+      _suggestion = null;
+      _analyzing = false;
+    });
   }
 
   Future<void> _useCurrentLocation() async {
@@ -248,6 +331,11 @@ class _NewReportPageState extends State<NewReportPage> {
       _showMessage('Agrega una fotografía.');
       return;
     }
+    final suggestion = _suggestion;
+    if (suggestion != null && !suggestion.valid && !_aiFlagged) {
+      _showMessage('Revisa el aviso sobre la fotografía antes de enviar.');
+      return;
+    }
     if (location == null) {
       _showMessage('Selecciona la ubicación de la incidencia.');
       return;
@@ -268,6 +356,10 @@ class _NewReportPageState extends State<NewReportPage> {
         latitude: location.latitude,
         longitude: location.longitude,
         image: photo,
+        suggestedPriority: suggestion?.valid == true
+            ? suggestion?.priority
+            : null,
+        aiFlagged: _aiFlagged,
         onSyncError: (_) {
           if (messenger.mounted) {
             messenger.showSnackBar(
@@ -282,13 +374,19 @@ class _NewReportPageState extends State<NewReportPage> {
       );
       if (!mounted) return;
 
+      final online = await Connectivity().checkConnectivity().then(
+        hasNetwork,
+        onError: (_) => true,
+      );
+      if (!mounted) return;
+
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Reporte guardado'),
           content: Text(
             'Tu folio es:\n$folio\n\n'
-            'Consulta Mis reportes para ver si está pendiente o recibido.',
+            '${online ? 'Consulta Mis reportes para ver si está pendiente o recibido.' : 'Estás sin conexión: el reporte quedó guardado en el teléfono y se enviará solo al recuperar la señal. No necesitas volver a crearlo.'}',
           ),
           actions: [
             TextButton(
@@ -300,8 +398,9 @@ class _NewReportPageState extends State<NewReportPage> {
       );
       if (mounted) Navigator.pop(context);
     } on FirebaseException catch (error) {
-      if (mounted)
+      if (mounted) {
         _showMessage('No se pudo registrar el reporte (${error.code}).');
+      }
     } catch (_) {
       if (mounted) _showMessage('No se pudo registrar el reporte.');
     } finally {
@@ -352,29 +451,54 @@ class _NewReportPageState extends State<NewReportPage> {
                     ),
                   ],
                 ),
+                if (photo != null) ...[
+                  const SizedBox(height: 12),
+                  _assistantPanel(context),
+                ],
               ]),
               _section(
                 context,
                 'Detalles de la incidencia',
                 Icons.description_outlined,
                 [
-                  DropdownButtonFormField<String>(
-                    initialValue: _category,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Categoría'),
-                    items: [
-                      for (final category in ReportRepository.categories)
-                        DropdownMenuItem(
-                          value: category,
-                          child: Text(
-                            category,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                  StreamBuilder<List<String>>(
+                    stream: _categories,
+                    builder: (context, snapshot) {
+                      final categories = [
+                        ...?snapshot.data ??
+                            (snapshot.hasError
+                                ? defaultReportCategories
+                                : null),
+                      ];
+                      final selected = _category;
+                      if (selected != null && !categories.contains(selected)) {
+                        categories.add(selected);
+                      }
+                      return DropdownButtonFormField<String>(
+                        key: ValueKey(selected),
+                        initialValue: selected,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Categoría',
+                          helperText: categories.isEmpty
+                              ? 'Cargando categorías…'
+                              : null,
                         ),
-                    ],
-                    onChanged: _busy
-                        ? null
-                        : (value) => setState(() => _category = value),
+                        items: [
+                          for (final category in categories)
+                            DropdownMenuItem(
+                              value: category,
+                              child: Text(
+                                category,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: _busy
+                            ? null
+                            : (value) => setState(() => _category = value),
+                      );
+                    },
                   ),
                   const SizedBox(height: 14),
                   TextField(
@@ -451,6 +575,132 @@ class _NewReportPageState extends State<NewReportPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _assistantPanel(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final suggestion = _suggestion;
+
+    if (_analyzing) {
+      return const Row(
+        children: [
+          SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          SizedBox(width: 10),
+          Expanded(child: Text('El asistente está revisando la foto…')),
+        ],
+      );
+    }
+
+    if (suggestion == null) {
+      return const Text(
+        'Asistente no disponible (sin conexión o sin respuesta). '
+        'Llena los datos manualmente.',
+        style: TextStyle(color: Colors.black54),
+      );
+    }
+
+    if (!suggestion.valid) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colors.errorContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _aiFlagged
+                  ? 'Enviarás la foto y el personal la revisará.'
+                  : 'Esta foto no parece mostrar un problema urbano.',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: colors.onErrorContainer,
+              ),
+            ),
+            if (suggestion.reason.isNotEmpty && !_aiFlagged) ...[
+              const SizedBox(height: 4),
+              Text(
+                suggestion.reason,
+                style: TextStyle(color: colors.onErrorContainer),
+              ),
+            ],
+            if (!_aiFlagged) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonal(
+                    onPressed: _busy ? null : _discardRejectedPhoto,
+                    child: const Text('Elegir otra foto'),
+                  ),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() => _aiFlagged = true),
+                    child: const Text('La foto sí muestra el problema'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    final priority = incidentPriorities[suggestion.priority];
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE5F5F1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome, color: colors.secondary, size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Sugerencia del asistente',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (suggestion.category != null)
+            Text('Categoría: ${suggestion.category}'),
+          if (priority != null) Text('Prioridad sugerida: $priority'),
+          if (suggestion.description.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              '«${suggestion.description}»',
+              style: const TextStyle(fontStyle: FontStyle.italic),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _suggestionApplied
+                ? const Text('Sugerencia aplicada. Puedes editar los datos.')
+                : FilledButton.tonalIcon(
+                    onPressed: _busy
+                        ? null
+                        : () => _applySuggestion(suggestion),
+                    icon: const Icon(Icons.check),
+                    label: const Text('Usar sugerencia'),
+                  ),
+          ),
+        ],
       ),
     );
   }

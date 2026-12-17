@@ -198,10 +198,15 @@ class AuthenticationRepository {
   /// Throws a [SignUpWithEmailAndPasswordFailure] if an exception occurs.
   Future<void> signUp({required String email, required String password}) async {
     try {
-      await _firebaseAuth.createUserWithEmailAndPassword(
+      final credential = await _firebaseAuth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
+      // Verificación del correo: si el envío falla, la persona puede
+      // pedirlo de nuevo desde su perfil.
+      try {
+        await credential.user?.sendEmailVerification();
+      } on Exception catch (_) {}
     } on firebase_auth.FirebaseAuthException catch (e, stackTrace) {
       Error.throwWithStackTrace(
         SignUpWithEmailAndPasswordFailure.fromCode(e.code),
@@ -243,10 +248,7 @@ class AuthenticationRepository {
         stackTrace,
       );
     } on Exception catch (_, stackTrace) {
-      Error.throwWithStackTrace(
-        const LogInWithGoogleFailure(),
-        stackTrace,
-      );
+      Error.throwWithStackTrace(const LogInWithGoogleFailure(), stackTrace);
     }
   }
 
@@ -281,10 +283,7 @@ class AuthenticationRepository {
   /// Throws a [LogOutFailure] if an exception occurs.
   Future<void> logOut() async {
     try {
-      await Future.wait([
-        _firebaseAuth.signOut(),
-        _googleSignIn.signOut(),
-      ]);
+      await Future.wait([_firebaseAuth.signOut(), _googleSignIn.signOut()]);
     } on Exception catch (_, stackTrace) {
       Error.throwWithStackTrace(LogOutFailure(), stackTrace);
     }
