@@ -12,6 +12,7 @@ dependencies:
   bloc: ^9.0.0
   cloud_firestore: 5.6.12
   equatable: ^2.1.0-dev.0
+  firebase_auth: ^5.0.0
   firebase_core: ^3.0.0
   firebase_messaging: 15.2.10
   flow_builder: ^0.1.0
@@ -33,6 +34,7 @@ dependencies:
 dev_dependencies:
   bloc_lint: ^0.3.0
   bloc_test: ^10.0.0
+  flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
   mocktail: ^1.0.0
