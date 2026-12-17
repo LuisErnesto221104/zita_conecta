@@ -1,0 +1,39 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "zitaconecta",
+          "appId": "1:881526964182:android:24633ca0ffc22b3f2dee77",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "zitaconecta",
+          "configurations": {
+            "android": "1:881526964182:android:24633ca0ffc22b3f2dee77",
+            "ios": "1:881526964182:ios:3826ffb9cb9e72912dee77",
+            "macos": "1:881526964182:ios:3826ffb9cb9e72912dee77",
+            "web": "1:881526964182:web:05c15a057c4fc15d2dee77",
+            "windows": "1:881526964182:web:54ffd9e958ba62e12dee77"
+          }
+        }
+      }
+    }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "disallowLegacyRuntimeConfig": true,
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ]
+    }
+  ]
+}

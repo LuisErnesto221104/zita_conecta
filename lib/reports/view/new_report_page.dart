@@ -1,0 +1,494 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:zita_conecta/reports/report_repository.dart';
+import 'package:zita_conecta/reports/view/report_location_picker_page.dart';
+
+class NewReportPage extends StatefulWidget {
+  const NewReportPage({super.key, required this.userId});
+
+  final String userId;
+
+  @override
+  State<NewReportPage> createState() => _NewReportPageState();
+}
+
+class _NewReportPageState extends State<NewReportPage> {
+  static const _maxPhotoBytes = 307200;
+
+  final _repository = ReportRepository();
+  final _picker = ImagePicker();
+  final _description = TextEditingController();
+
+  String? _category;
+  Uint8List? _photo;
+  LatLng? _location;
+  bool _selectedOnMap = false;
+  bool _locating = false;
+  bool _choosingLocation = false;
+  bool _pickingPhoto = false;
+  bool _saving = false;
+
+  bool get _busy => _locating || _choosingLocation || _pickingPhoto || _saving;
+
+  @override
+  void dispose() {
+    _description.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    if (_busy) return;
+    setState(() => _pickingPhoto = true);
+
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 50,
+      );
+      if (file == null || !mounted) return;
+
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+
+      if (bytes.isEmpty || bytes.length > _maxPhotoBytes) {
+        _showMessage('Selecciona una foto válida de hasta 300 KB.');
+        return;
+      }
+
+      setState(() => _photo = bytes);
+    } catch (_) {
+      if (mounted) _showMessage('No se pudo obtener la fotografía.');
+    } finally {
+      if (mounted) setState(() => _pickingPhoto = false);
+    }
+  }
+
+  Future<void> _useCurrentLocation() async {
+    if (_busy) return;
+    setState(() => _locating = true);
+
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (mounted) {
+          _showMessage(
+            'Activa la ubicación del teléfono o elige un punto en el mapa.',
+          );
+        }
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (!mounted) return;
+
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        _showMessage(
+          'Puedes dar permiso de ubicación o seleccionar el punto en el mapa.',
+        );
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 30),
+        ),
+      );
+      if (!mounted) return;
+
+      setState(() {
+        _location = LatLng(position.latitude, position.longitude);
+        _selectedOnMap = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        _showMessage('No se pudo obtener tu ubicación. Puedes usar el mapa.');
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  Future<void> _chooseLocationOnMap() async {
+    if (_busy) return;
+    setState(() => _choosingLocation = true);
+
+    try {
+      final selected = await Navigator.of(context).push<LatLng>(
+        MaterialPageRoute<LatLng>(
+          builder: (_) => ReportLocationPickerPage(initialLocation: _location),
+        ),
+      );
+      if (selected == null || !mounted) return;
+
+      setState(() {
+        _location = selected;
+        _selectedOnMap = true;
+      });
+    } finally {
+      if (mounted) setState(() => _choosingLocation = false);
+    }
+  }
+
+  Future<bool> _shouldCreateReport(String category, LatLng location) async {
+    final List<({String id, double meters, int count})> matches;
+    try {
+      matches = await _repository
+          .findNearbyIncidents(
+            category: category,
+            latitude: location.latitude,
+            longitude: location.longitude,
+          )
+          .timeout(const Duration(seconds: 4));
+    } on TimeoutException {
+      return true;
+    } on FirebaseException catch (error) {
+      if (error.code == 'unavailable' || error.code == 'deadline-exceeded') {
+        return true;
+      }
+      rethrow;
+    }
+
+    if (!mounted) return false;
+    if (matches.isEmpty) return true;
+
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Es la misma incidencia?'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final match in matches)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('$category · a unos ${match.meters.round()} m'),
+                subtitle: Text('${match.count} confirmaciones'),
+                trailing: const Icon(Icons.add_circle_outline),
+                onTap: () => Navigator.pop(dialogContext, match.id),
+              ),
+            const Text('Toca una incidencia para indicar «También me afecta».'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, ''),
+            child: const Text('Crear otro reporte'),
+          ),
+        ],
+      ),
+    );
+
+    if (selected == null || !mounted) return false;
+    if (selected.isEmpty) return true;
+
+    try {
+      final added = await _repository.confirmAffected(
+        incidentId: selected,
+        userId: widget.userId,
+      );
+      if (!mounted) return false;
+
+      _showMessage(
+        added
+            ? 'Confirmación registrada.'
+            : 'Ya habías confirmado esta incidencia.',
+      );
+      Navigator.pop(context);
+    } on StateError {
+      if (mounted) {
+        _showMessage(
+          'La incidencia ya está cerrada. Puedes enviar tu reporte.',
+        );
+      }
+    }
+
+    return false;
+  }
+
+  Future<void> _saveReport() async {
+    if (_busy) return;
+
+    final category = _category;
+    final location = _location;
+    final photo = _photo;
+    final description = _description.text.trim();
+
+    if (category == null) {
+      _showMessage('Selecciona una categoría.');
+      return;
+    }
+    if (description.length < 10) {
+      _showMessage('Escribe una descripción de al menos 10 caracteres.');
+      return;
+    }
+    if (photo == null) {
+      _showMessage('Agrega una fotografía.');
+      return;
+    }
+    if (location == null) {
+      _showMessage('Selecciona la ubicación de la incidencia.');
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+
+    try {
+      final shouldCreate = await _shouldCreateReport(category, location);
+      if (!shouldCreate || !mounted) return;
+
+      final messenger = ScaffoldMessenger.of(context);
+      final folio = await _repository.createReport(
+        userId: widget.userId,
+        category: category,
+        description: description,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        image: photo,
+        onSyncError: (_) {
+          if (messenger.mounted) {
+            messenger.showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Firebase rechazó el envío. Vuelve a crear el reporte.',
+                ),
+              ),
+            );
+          }
+        },
+      );
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Reporte guardado'),
+          content: Text(
+            'Tu folio es:\n$folio\n\n'
+            'Consulta Mis reportes para ver si está pendiente o recibido.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Aceptar'),
+            ),
+          ],
+        ),
+      );
+      if (mounted) Navigator.pop(context);
+    } on FirebaseException catch (error) {
+      if (mounted)
+        _showMessage('No se pudo registrar el reporte (${error.code}).');
+    } catch (_) {
+      if (mounted) _showMessage('No se pudo registrar el reporte.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final photo = _photo;
+    final location = _location;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Nuevo reporte')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            children: [
+              _section(context, 'Fotografía', Icons.photo_camera_outlined, [
+                if (photo != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.memory(photo, height: 194, fit: BoxFit.cover),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => _pickPhoto(ImageSource.camera),
+                      icon: const Icon(Icons.camera_alt_outlined),
+                      label: const Text('Cámara'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => _pickPhoto(ImageSource.gallery),
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: const Text('Galería'),
+                    ),
+                  ],
+                ),
+              ]),
+              _section(
+                context,
+                'Detalles de la incidencia',
+                Icons.description_outlined,
+                [
+                  DropdownButtonFormField<String>(
+                    initialValue: _category,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Categoría'),
+                    items: [
+                      for (final category in ReportRepository.categories)
+                        DropdownMenuItem(
+                          value: category,
+                          child: Text(
+                            category,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() => _category = value),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _description,
+                    enabled: !_busy,
+                    minLines: 3,
+                    maxLines: 5,
+                    maxLength: 500,
+                    decoration: const InputDecoration(labelText: 'Descripción'),
+                  ),
+                ],
+              ),
+              _section(
+                context,
+                'Ubicación de la incidencia',
+                Icons.place_outlined,
+                [
+                  const Text(
+                    'Si estás en el lugar, usa tu ubicación. Si estás en otro sitio, elige el punto en el mapa.',
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _useCurrentLocation,
+                    icon: const Icon(Icons.my_location),
+                    label: Text(
+                      _locating
+                          ? 'Obteniendo ubicación…'
+                          : 'Obtener mi ubicación',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _chooseLocationOnMap,
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text('Seleccionar ubicación'),
+                  ),
+                  if (location != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5F5F1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline,
+                            color: colors.secondary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${_selectedOnMap ? 'Punto seleccionado en el mapa' : 'Ubicación actual del teléfono'}\n'
+                              '${location.latitude.toStringAsFixed(6)}, '
+                              '${location.longitude.toStringAsFixed(6)}',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              FilledButton.icon(
+                onPressed: _busy ? null : _saveReport,
+                icon: const Icon(Icons.send_outlined),
+                label: Text(_saving ? 'Guardando…' : 'Enviar reporte'),
+              ),
+              if (_saving) ...[
+                const SizedBox(height: 10),
+                const LinearProgressIndicator(),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _section(
+    BuildContext context,
+    String title,
+    IconData icon,
+    List<Widget> children,
+  ) {
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: theme.colorScheme.secondary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
