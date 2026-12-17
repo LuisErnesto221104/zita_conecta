@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:zita_conecta/reports/report_category_catalog.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/view/incident_detail_page.dart';
 
@@ -15,6 +16,7 @@ class IncidentsMapPage extends StatefulWidget {
 
 class _IncidentsMapPageState extends State<IncidentsMapPage> {
   late final _incidents = ReportRepository().watchPublicIncidents();
+  late final _categories = ReportCategoryCatalog().watchActiveNames();
   String? _category;
 
   @override
@@ -70,19 +72,33 @@ class _IncidentsMapPageState extends State<IncidentsMapPage> {
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: _category ?? '',
-                  items: [
-                    const DropdownMenuItem(
-                      value: '',
-                      child: Text('Todas las categorías'),
-                    ),
-                    for (final category in ReportRepository.categories)
-                      DropdownMenuItem(value: category, child: Text(category)),
-                  ],
-                  onChanged: (value) =>
-                      setState(() => _category = value == '' ? null : value),
+                child: StreamBuilder<List<String>>(
+                  stream: _categories,
+                  builder: (context, categoriesSnapshot) {
+                    final categories =
+                        categoriesSnapshot.data ?? defaultReportCategories;
+                    final selected = categories.contains(_category)
+                        ? _category!
+                        : '';
+                    return DropdownButton<String>(
+                      isExpanded: true,
+                      value: selected,
+                      items: [
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('Todas las categorías'),
+                        ),
+                        for (final category in categories)
+                          DropdownMenuItem(
+                            value: category,
+                            child: Text(category),
+                          ),
+                      ],
+                      onChanged: (value) => setState(
+                        () => _category = value == '' ? null : value,
+                      ),
+                    );
+                  },
                 ),
               ),
               if (markers.isEmpty)

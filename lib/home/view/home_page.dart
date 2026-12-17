@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zita_conecta/admin/view/admin_page.dart';
+import 'package:zita_conecta/admin/view/admin_report_categories_page.dart';
 import 'package:zita_conecta/admin/view/admin_reports_page.dart';
 import 'package:zita_conecta/admin/view/admin_report_statuses_page.dart';
 import 'package:zita_conecta/admin/view/admin_statistics_page.dart';
@@ -182,6 +183,12 @@ class RoleDashboard extends StatelessWidget {
           detail: 'Consulta y administra las áreas municipales',
           icon: Icons.account_tree_outlined,
           page: AdminPage(currentUserId: userId, initialTab: 0),
+        ),
+        (
+          title: 'Catálogo de categorías',
+          detail: 'Agrega, renombra o desactiva categorías de reporte',
+          icon: Icons.category_outlined,
+          page: const AdminReportCategoriesPage(),
         ),
         (
           title: 'Catálogo de estatus',

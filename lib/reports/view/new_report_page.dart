@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:zita_conecta/reports/report_category_catalog.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/view/report_location_picker_page.dart';
 
@@ -24,6 +25,7 @@ class _NewReportPageState extends State<NewReportPage> {
   final _repository = ReportRepository();
   final _picker = ImagePicker();
   final _description = TextEditingController();
+  late final _categories = ReportCategoryCatalog().watchActiveNames();
 
   String? _category;
   Uint8List? _photo;
@@ -359,23 +361,44 @@ class _NewReportPageState extends State<NewReportPage> {
                 'Detalles de la incidencia',
                 Icons.description_outlined,
                 [
-                  DropdownButtonFormField<String>(
-                    initialValue: _category,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Categoría'),
-                    items: [
-                      for (final category in ReportRepository.categories)
-                        DropdownMenuItem(
-                          value: category,
-                          child: Text(
-                            category,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                  StreamBuilder<List<String>>(
+                    stream: _categories,
+                    builder: (context, snapshot) {
+                      final categories = [
+                        ...?snapshot.data ??
+                            (snapshot.hasError
+                                ? defaultReportCategories
+                                : null),
+                      ];
+                      final selected = _category;
+                      if (selected != null && !categories.contains(selected)) {
+                        categories.add(selected);
+                      }
+                      return DropdownButtonFormField<String>(
+                        key: ValueKey(selected),
+                        initialValue: selected,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Categoría',
+                          helperText: categories.isEmpty
+                              ? 'Cargando categorías…'
+                              : null,
                         ),
-                    ],
-                    onChanged: _busy
-                        ? null
-                        : (value) => setState(() => _category = value),
+                        items: [
+                          for (final category in categories)
+                            DropdownMenuItem(
+                              value: category,
+                              child: Text(
+                                category,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: _busy
+                            ? null
+                            : (value) => setState(() => _category = value),
+                      );
+                    },
                   ),
                   const SizedBox(height: 14),
                   TextField(
