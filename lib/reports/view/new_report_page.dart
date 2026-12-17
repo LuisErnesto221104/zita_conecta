@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,6 +12,7 @@ import 'package:zita_conecta/reports/privacy/privacy_review_page.dart';
 import 'package:zita_conecta/reports/report_assistant.dart';
 import 'package:zita_conecta/reports/report_category_catalog.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
+import 'package:zita_conecta/reports/view/offline_status_banner.dart';
 import 'package:zita_conecta/reports/view/report_location_picker_page.dart';
 
 class NewReportPage extends StatefulWidget {
@@ -372,13 +374,19 @@ class _NewReportPageState extends State<NewReportPage> {
       );
       if (!mounted) return;
 
+      final online = await Connectivity().checkConnectivity().then(
+        hasNetwork,
+        onError: (_) => true,
+      );
+      if (!mounted) return;
+
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Reporte guardado'),
           content: Text(
             'Tu folio es:\n$folio\n\n'
-            'Consulta Mis reportes para ver si está pendiente o recibido.',
+            '${online ? 'Consulta Mis reportes para ver si está pendiente o recibido.' : 'Estás sin conexión: el reporte quedó guardado en el teléfono y se enviará solo al recuperar la señal. No necesitas volver a crearlo.'}',
           ),
           actions: [
             TextButton(

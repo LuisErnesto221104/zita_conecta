@@ -12,6 +12,7 @@ import 'package:zita_conecta/reports/view/incidents_map_page.dart';
 import 'package:zita_conecta/reports/view/my_reports_page.dart';
 import 'package:zita_conecta/reports/view/my_tasks_page.dart';
 import 'package:zita_conecta/reports/view/new_report_page.dart';
+import 'package:zita_conecta/reports/view/offline_status_banner.dart';
 import 'package:zita_conecta/reports/view/repair_reviews_page.dart';
 import 'package:zita_conecta/reports/view/report_comments_page.dart';
 import 'package:zita_conecta/reports/view/report_notifications_page.dart';
@@ -64,23 +65,38 @@ class HomePage extends StatelessWidget {
                 ),
               ],
             ),
-            body: switch (state) {
-              ProfileLoading() => const Center(
-                child: CircularProgressIndicator(),
-              ),
-              ProfileError() => Center(
-                child: FilledButton(
-                  onPressed: () =>
-                      context.read<UserProfileCubit>().loadProfile(user),
-                  child: const Text('Reintentar cargar perfil'),
+            body: Column(
+              children: [
+                OfflineStatusBanner(
+                  key: ValueKey('offline-${user.id}'),
+                  citizenId: switch (state) {
+                    ProfileLoaded(:final profile)
+                        when profile.role == UserRole.citizen =>
+                      user.id,
+                    _ => null,
+                  },
                 ),
-              ),
-              ProfileLoaded(:final profile) => _dashboard(
-                userId: user.id,
-                email: user.email ?? '',
-                profile: profile,
-              ),
-            },
+                Expanded(
+                  child: switch (state) {
+                    ProfileLoading() => const Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                    ProfileError() => Center(
+                      child: FilledButton(
+                        onPressed: () =>
+                            context.read<UserProfileCubit>().loadProfile(user),
+                        child: const Text('Reintentar cargar perfil'),
+                      ),
+                    ),
+                    ProfileLoaded(:final profile) => _dashboard(
+                      userId: user.id,
+                      email: user.email ?? '',
+                      profile: profile,
+                    ),
+                  },
+                ),
+              ],
+            ),
           );
         },
       ),

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
+import 'package:zita_conecta/reports/view/offline_status_banner.dart';
 
 class MyReportsPage extends StatefulWidget {
   const MyReportsPage({super.key, required this.userId});
@@ -116,6 +117,9 @@ class _MyReportsPageState extends State<MyReportsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Mis reportes')),
+      bottomNavigationBar: SafeArea(
+        child: OfflineStatusBanner(citizenId: widget.userId),
+      ),
 
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: reports,
