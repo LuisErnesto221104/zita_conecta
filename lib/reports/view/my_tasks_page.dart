@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:zita_conecta/reports/view/report_location_card.dart';
 
 class MyTasksPage extends StatefulWidget {
   const MyTasksPage({
@@ -176,9 +177,9 @@ class _MyTasksPageState extends State<MyTasksPage> {
         children: [
           Text(data['description'] as String),
           const SizedBox(height: 8),
-          Text(
-            'Ubicación: ${location.latitude.toStringAsFixed(6)}, '
-            '${location.longitude.toStringAsFixed(6)}',
+          ReportLocationCard(
+            latitude: location.latitude,
+            longitude: location.longitude,
           ),
           if (status == 'assigned')
             TextButton(

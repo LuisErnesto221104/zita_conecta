@@ -6,6 +6,7 @@ import 'package:zita_conecta/admin/admin_repository.dart';
 import 'package:zita_conecta/reports/incident_repository.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/view/incident_staff_page.dart';
+import 'package:zita_conecta/reports/view/report_location_card.dart';
 
 class AdminReportsPage extends StatefulWidget {
   const AdminReportsPage({super.key, required this.adminId});
@@ -255,15 +256,9 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
             _AiReviewNote(report: widget.report),
           ],
           const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.location_on),
-              title: const Text('Ubicación del reporte'),
-              subtitle: Text(
-                '${location.latitude.toStringAsFixed(6)}, '
-                '${location.longitude.toStringAsFixed(6)}',
-              ),
-            ),
+          ReportLocationCard(
+            latitude: location.latitude,
+            longitude: location.longitude,
           ),
           const SizedBox(height: 20),
           StreamBuilder<List<Department>>(
