@@ -27,12 +27,10 @@ class _PublishedIncidentsPageState extends State<PublishedIncidentsPage> {
           );
         }
         final reports = snapshot.data?.docs;
-        if (reports == null) {
+        if (reports == null)
           return const Center(child: CircularProgressIndicator());
-        }
-        if (reports.isEmpty) {
+        if (reports.isEmpty)
           return const Center(child: Text('No hay incidencias publicadas.'));
-        }
         return ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: reports.length,
@@ -216,9 +214,8 @@ class _IncidentStaffPageState extends State<IncidentStaffPage> {
                 }
                 final documents = updateSnapshot.data?.docs;
                 if (documents == null) return const LinearProgressIndicator();
-                if (documents.isEmpty) {
+                if (documents.isEmpty)
                   return const Text('Aún no hay aportaciones.');
-                }
                 return Column(
                   children: [
                     for (final document in documents)

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zita_conecta/admin/view/admin_page.dart';
-import 'package:zita_conecta/admin/view/admin_report_categories_page.dart';
 import 'package:zita_conecta/admin/view/admin_reports_page.dart';
+import 'package:zita_conecta/admin/view/admin_report_categories_page.dart';
 import 'package:zita_conecta/admin/view/admin_report_statuses_page.dart';
 import 'package:zita_conecta/admin/view/admin_statistics_page.dart';
 import 'package:zita_conecta/app/app.dart';
@@ -12,7 +12,6 @@ import 'package:zita_conecta/reports/view/incidents_map_page.dart';
 import 'package:zita_conecta/reports/view/my_reports_page.dart';
 import 'package:zita_conecta/reports/view/my_tasks_page.dart';
 import 'package:zita_conecta/reports/view/new_report_page.dart';
-import 'package:zita_conecta/reports/view/offline_status_banner.dart';
 import 'package:zita_conecta/reports/view/repair_reviews_page.dart';
 import 'package:zita_conecta/reports/view/report_comments_page.dart';
 import 'package:zita_conecta/reports/view/report_notifications_page.dart';
@@ -65,38 +64,23 @@ class HomePage extends StatelessWidget {
                 ),
               ],
             ),
-            body: Column(
-              children: [
-                OfflineStatusBanner(
-                  key: ValueKey('offline-${user.id}'),
-                  citizenId: switch (state) {
-                    ProfileLoaded(:final profile)
-                        when profile.role == UserRole.citizen =>
-                      user.id,
-                    _ => null,
-                  },
+            body: switch (state) {
+              ProfileLoading() => const Center(
+                child: CircularProgressIndicator(),
+              ),
+              ProfileError() => Center(
+                child: FilledButton(
+                  onPressed: () =>
+                      context.read<UserProfileCubit>().loadProfile(user),
+                  child: const Text('Reintentar cargar perfil'),
                 ),
-                Expanded(
-                  child: switch (state) {
-                    ProfileLoading() => const Center(
-                      child: CircularProgressIndicator(),
-                    ),
-                    ProfileError() => Center(
-                      child: FilledButton(
-                        onPressed: () =>
-                            context.read<UserProfileCubit>().loadProfile(user),
-                        child: const Text('Reintentar cargar perfil'),
-                      ),
-                    ),
-                    ProfileLoaded(:final profile) => _dashboard(
-                      userId: user.id,
-                      email: user.email ?? '',
-                      profile: profile,
-                    ),
-                  },
-                ),
-              ],
-            ),
+              ),
+              ProfileLoaded(:final profile) => _dashboard(
+                userId: user.id,
+                email: user.email ?? '',
+                profile: profile,
+              ),
+            },
           );
         },
       ),
@@ -261,54 +245,37 @@ class RoleDashboard extends StatelessWidget {
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
+        constraints: const BoxConstraints(maxWidth: 680),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
           children: [
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: colors.outlineVariant),
+                color: colors.primary,
+                borderRadius: BorderRadius.circular(22),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: colors.secondaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.verified_user_outlined,
-                      color: colors.secondary,
-                      size: 21,
+                  Text(
+                    title,
+                    style: text.headlineSmall?.copyWith(
+                      color: colors.onPrimary,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: text.titleLarge),
-                        if (email.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            email,
-                            style: text.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ],
+                  if (email.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      email,
+                      style: const TextStyle(color: Color(0xFFD5E6EB)),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             for (final module in modules)
               _ModuleCard(
                 title: module.title,
@@ -345,28 +312,19 @@ class _ModuleCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        title: Text(title),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Text(detail),
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(detail),
         leading: Container(
-          width: 40,
-          height: 40,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
-            color: colors.secondaryContainer,
-            borderRadius: BorderRadius.circular(11),
+            color: const Color(0xFFE5F5F1),
+            borderRadius: BorderRadius.circular(13),
           ),
-          child: Icon(icon, color: colors.primary, size: 20),
+          child: Icon(icon, color: colors.secondary),
         ),
-        trailing: destination == null
-            ? null
-            : Icon(
-                Icons.chevron_right_rounded,
-                color: colors.onSurfaceVariant,
-                size: 20,
-              ),
+        trailing: destination == null ? null : const Icon(Icons.chevron_right),
         enabled: destination != null,
         onTap: destination == null
             ? null

@@ -25,7 +25,6 @@ class _LoginFormState extends State<LoginForm> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
 
     return BlocConsumer<LoginCubit, LoginState>(
       listener: (context, state) {
@@ -41,51 +40,54 @@ class _LoginFormState extends State<LoginForm> {
       builder: (context, state) {
         final busy = state.status.isInProgress;
 
-        return Center(
+        return Align(
+          alignment: Alignment.topCenter,
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 460),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
                       Container(
-                        width: 44,
-                        height: 44,
+                        width: 52,
+                        height: 52,
                         decoration: BoxDecoration(
-                          color: colors.primary,
-                          borderRadius: BorderRadius.circular(12),
+                          color: colors.tertiary,
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: Icon(
                           Icons.location_city_rounded,
-                          color: colors.onPrimary,
-                          size: 22,
+                          color: colors.primary,
+                          size: 29,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
+                      const SizedBox(width: 14),
+                      const Expanded(
                         child: Text(
                           'ZitaConecta',
-                          style: text.headlineMedium,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 29,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Reporta y consulta incidencias urbanas en Zitácuaro.',
-                    style: text.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Reporta y consulta incidencias en Zitácuaro.',
+                    style: TextStyle(color: Color(0xFFD5E6EB), fontSize: 16),
                   ),
                   const SizedBox(height: 28),
                   Card(
                     margin: EdgeInsets.zero,
                     child: Padding(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(22),
                       child: AutofillGroup(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,10 +106,7 @@ class _LoginFormState extends State<LoginForm> {
                               ],
                               decoration: InputDecoration(
                                 labelText: 'Correo electrónico',
-                                prefixIcon: const Icon(
-                                  Icons.mail_outline,
-                                  size: 20,
-                                ),
+                                prefixIcon: const Icon(Icons.mail_outline),
                                 errorText: state.email.displayError != null
                                     ? 'Ingresa un correo válido.'
                                     : null,
@@ -130,10 +129,7 @@ class _LoginFormState extends State<LoginForm> {
                               autofillHints: const [AutofillHints.password],
                               decoration: InputDecoration(
                                 labelText: 'Contraseña',
-                                prefixIcon: const Icon(
-                                  Icons.lock_outline,
-                                  size: 20,
-                                ),
+                                prefixIcon: const Icon(Icons.lock_outline),
                                 errorText: state.password.displayError != null
                                     ? 'Revisa el formato de la contraseña.'
                                     : null,
@@ -148,32 +144,22 @@ class _LoginFormState extends State<LoginForm> {
                                     _obscurePassword
                                         ? Icons.visibility_outlined
                                         : Icons.visibility_off_outlined,
-                                    size: 20,
                                   ),
                                 ),
                               ),
                             ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: busy
-                                    ? null
-                                    : () => showDialog<void>(
-                                        context: context,
-                                        builder: (_) => PasswordResetDialog(
-                                          initialEmail: state.email.value,
-                                        ),
+                            TextButton(
+                              onPressed: busy
+                                  ? null
+                                  : () => showDialog<void>(
+                                      context: context,
+                                      builder: (_) => PasswordResetDialog(
+                                        initialEmail: state.email.value,
                                       ),
-                                child: Text(
-                                  'Olvidé mi contraseña',
-                                  style: text.bodySmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
+                                    ),
+                              child: const Text('Olvidé mi contraseña'),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             FilledButton(
                               key: const Key('loginForm_continue_raisedButton'),
                               onPressed: busy || !state.isValid
@@ -181,7 +167,7 @@ class _LoginFormState extends State<LoginForm> {
                                   : () => _submit(state),
                               child: const Text('Iniciar sesión'),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
                             OutlinedButton.icon(
                               key: const Key(
                                 'loginForm_googleLogin_raisedButton',
@@ -193,29 +179,29 @@ class _LoginFormState extends State<LoginForm> {
                                         .logInWithGoogle(),
                               icon: const FaIcon(
                                 FontAwesomeIcons.google,
-                                size: 15,
+                                size: 16,
                               ),
                               label: const Text('Continuar con Google'),
                             ),
                             if (busy) ...[
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               const LinearProgressIndicator(),
                             ],
+                            const SizedBox(height: 8),
+                            TextButton(
+                              key: const Key(
+                                'loginForm_createAccount_flatButton',
+                              ),
+                              onPressed: busy
+                                  ? null
+                                  : () => Navigator.of(
+                                      context,
+                                    ).push<void>(SignUpPage.route()),
+                              child: const Text('Crear una cuenta'),
+                            ),
                           ],
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Center(
-                    child: TextButton(
-                      key: const Key('loginForm_createAccount_flatButton'),
-                      onPressed: busy
-                          ? null
-                          : () => Navigator.of(
-                              context,
-                            ).push<void>(SignUpPage.route()),
-                      child: const Text('Crear una cuenta'),
                     ),
                   ),
                 ],

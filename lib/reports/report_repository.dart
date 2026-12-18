@@ -21,8 +21,6 @@ class ReportRepository {
     required double latitude,
     required double longitude,
     required Uint8List image,
-    String? suggestedPriority,
-    bool aiFlagged = false,
     void Function(Object error)? onSyncError,
   }) async {
     final document = _firestore.collection('reports').doc();
@@ -40,8 +38,6 @@ class ReportRepository {
       'createdAt': FieldValue.serverTimestamp(),
       'departmentId': null,
       'assignedTo': null,
-      'suggestedPriority': ?suggestedPriority,
-      if (aiFlagged) 'aiFlagged': true,
     });
 
     batch.set(document.collection('evidences').doc('initial'), {

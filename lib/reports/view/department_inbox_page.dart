@@ -186,9 +186,8 @@ class _DepartmentInboxPageState extends State<DepartmentInboxPage> {
                 );
               }
               final reports = snapshot.data?.docs;
-              if (reports == null) {
+              if (reports == null)
                 return const Center(child: CircularProgressIndicator());
-              }
               if (reports.isEmpty) {
                 return Center(
                   child: Text(
@@ -216,9 +215,8 @@ class _DepartmentInboxPageState extends State<DepartmentInboxPage> {
                     if (profiles == null || markers == null) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    if (!widget.assignmentMode) {
+                    if (!widget.assignmentMode)
                       return _reportList(reports, profiles, markers);
-                    }
 
                     return StreamBuilder(
                       stream: _workers,

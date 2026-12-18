@@ -2,161 +2,30 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-class AccountProfilePage extends StatefulWidget {
+class AccountProfilePage extends StatelessWidget {
   const AccountProfilePage({super.key});
-
-  @override
-  State<AccountProfilePage> createState() => _AccountProfilePageState();
-}
-
-class _AccountProfilePageState extends State<AccountProfilePage> {
-  bool _working = false;
-
-  void _message(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-
-  Future<void> _run(Future<void> Function() action) async {
-    if (_working) return;
-    setState(() => _working = true);
-    try {
-      await action();
-    } on FirebaseAuthException catch (error) {
-      if (mounted) {
-        _message(
-          error.code == 'too-many-requests'
-              ? 'Espera unos minutos e inténtalo de nuevo.'
-              : 'No se pudo completar la acción. Revisa tu conexión.',
-        );
-      }
-    } on FirebaseException {
-      if (mounted) _message('No se pudo guardar. Revisa tu conexión.');
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
-
-  Future<void> _editName(User user) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => _NameDialog(initial: user.displayName ?? ''),
-    );
-    if (name == null || name == user.displayName) return;
-
-    await _run(() async {
-      await user.updateDisplayName(name);
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).update(
-        {'name': name},
-      );
-      await user.reload();
-      if (mounted) _message('Nombre actualizado.');
-    });
-  }
-
-  Future<void> _sendVerification(User user) => _run(() async {
-    await user.sendEmailVerification();
-    if (mounted) {
-      _message('Te enviamos un correo. Abre el enlace y vuelve aquí.');
-    }
-  });
-
-  Future<void> _checkVerification(User user) => _run(() async {
-    await user.reload();
-    final verified = FirebaseAuth.instance.currentUser?.emailVerified == true;
-    if (mounted) {
-      _message(
-        verified
-            ? 'Correo verificado.'
-            : 'Todavía no se verifica. Revisa tu bandeja y el spam.',
-      );
-    }
-  });
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     final email = user?.email;
-    final usesPassword =
+    final canChangePassword =
         user != null &&
+        email != null &&
         user.providerData.any((provider) => provider.providerId == 'password');
-    final canChangePassword = usesPassword && email != null;
-    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mi perfil')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (_working) const LinearProgressIndicator(),
-          if (user != null)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.badge_outlined),
-                title: const Text('Nombre'),
-                subtitle: Text(
-                  (user.displayName ?? '').trim().isEmpty
-                      ? 'Sin nombre'
-                      : user.displayName!,
-                ),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: _working ? null : () => _editName(user),
-              ),
-            ),
+          if (user != null) _NameTile(user: user),
           if (email != null)
             Card(
               child: ListTile(
                 leading: const Icon(Icons.person_outline),
                 title: const Text('Correo electrónico'),
                 subtitle: Text(email),
-                trailing: user!.emailVerified
-                    ? Tooltip(
-                        message: 'Correo verificado',
-                        child: Icon(Icons.verified, color: colors.secondary),
-                      )
-                    : null,
-              ),
-            ),
-          if (user != null && usesPassword && !user.emailVerified)
-            Card(
-              color: const Color(0xFFFFFBEB),
-              shape: RoundedRectangleBorder(
-                side: const BorderSide(color: Color(0xFFFDE68A)),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Tu correo no está verificado',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Verificarlo nos ayuda a confirmar que los reportes '
-                      'vienen de personas reales.',
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        FilledButton.tonal(
-                          onPressed: _working
-                              ? null
-                              : () => _sendVerification(user),
-                          child: const Text('Enviar correo de verificación'),
-                        ),
-                        TextButton(
-                          onPressed: _working
-                              ? null
-                              : () => _checkVerification(user),
-                          child: const Text('Ya lo verifiqué'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
               ),
             ),
           if (canChangePassword)
@@ -187,62 +56,6 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
       ),
     );
   }
-}
-
-class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.initial});
-
-  final String initial;
-
-  @override
-  State<_NameDialog> createState() => _NameDialogState();
-}
-
-class _NameDialogState extends State<_NameDialog> {
-  final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (_form.currentState!.validate()) {
-      Navigator.pop(context, _name.text.trim());
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: const Text('Tu nombre'),
-    content: Form(
-      key: _form,
-      child: TextFormField(
-        controller: _name,
-        autofocus: true,
-        maxLength: 100,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(
-          labelText: 'Nombre',
-          helperText: 'Lo ve el personal municipal en los comentarios.',
-        ),
-        validator: (value) => (value?.trim().length ?? 0) < 2
-            ? 'Escribe al menos 2 caracteres.'
-            : null,
-        onFieldSubmitted: (_) => _submit(),
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(onPressed: _submit, child: const Text('Guardar')),
-    ],
-  );
 }
 
 class _ChangePasswordPage extends StatefulWidget {
@@ -424,6 +237,121 @@ class _ChangePasswordPageState extends State<_ChangePasswordPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NameTile extends StatefulWidget {
+  const _NameTile({required this.user});
+
+  final User user;
+
+  @override
+  State<_NameTile> createState() => _NameTileState();
+}
+
+class _NameTileState extends State<_NameTile> {
+  late String _name = widget.user.displayName?.trim() ?? '';
+  bool _saving = false;
+
+  Future<void> _edit() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _NameDialog(initial: _name),
+    );
+    if (name == null || name == _name || !mounted) return;
+
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.user.updateDisplayName(name);
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.user.uid)
+          .update({'name': name});
+      if (!mounted) return;
+      setState(() => _name = name);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Nombre actualizado.')),
+      );
+    } on FirebaseException catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('No se pudo guardar el nombre (${error.code}).'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.badge_outlined),
+        title: const Text('Nombre'),
+        subtitle: Text(_name.isEmpty ? 'Sin nombre' : _name),
+        trailing: _saving
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.edit_outlined),
+        onTap: _saving ? null : _edit,
+      ),
+    );
+  }
+}
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.length < 2 || name.length > 60) {
+      setState(() => _error = 'Escribe entre 2 y 60 caracteres.');
+      return;
+    }
+    Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Cambiar nombre'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 60,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(labelText: 'Nombre', errorText: _error),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Guardar')),
+      ],
     );
   }
 }

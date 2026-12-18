@@ -5,7 +5,7 @@ import 'package:zita_conecta/reports/report_history.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/report_status_catalog.dart';
 import 'package:zita_conecta/reports/view/new_report_page.dart';
-import 'package:zita_conecta/reports/view/report_location_card.dart';
+import 'package:zita_conecta/reports/view/report_location_map.dart';
 
 class ReportDetailPage extends StatefulWidget {
   const ReportDetailPage({
@@ -154,10 +154,9 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
               ),
               if (location is GeoPoint) ...[
                 const SizedBox(height: 16),
-                ReportLocationCard(
-                  latitude: location.latitude,
-                  longitude: location.longitude,
-                ),
+                Text('Ubicación', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                ReportLocationMap(location: location),
               ],
               const SizedBox(height: 16),
               Text('Historial', style: theme.textTheme.titleMedium),

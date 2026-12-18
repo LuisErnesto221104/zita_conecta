@@ -198,30 +198,32 @@ class _IncidentDetailPageState extends State<IncidentDetailPage> {
                                 ),
                               )
                             : StreamBuilder(
-                        stream: _confirmation,
-                        builder: (context, support) {
-                          final confirmed = support.data?.exists == true;
-                          if (!open && !confirmed) {
-                            return const SizedBox.shrink();
-                          }
+                                stream: _confirmation,
+                                builder: (context, support) {
+                                  final confirmed =
+                                      support.data?.exists == true;
+                                  if (!open && !confirmed)
+                                    return const SizedBox.shrink();
 
-                          return FilledButton.icon(
-                            onPressed:
-                                open &&
-                                    !confirmed &&
-                                    support.hasData &&
-                                    !_saving
-                                ? _confirm
-                                : null,
-                            icon: Icon(confirmed ? Icons.check : Icons.add),
-                            label: Text(
-                              confirmed
-                                  ? 'Ya confirmaste'
-                                  : 'También me afecta',
-                            ),
-                          );
-                        },
-                      ),
+                                  return FilledButton.icon(
+                                    onPressed:
+                                        open &&
+                                            !confirmed &&
+                                            support.hasData &&
+                                            !_saving
+                                        ? _confirm
+                                        : null,
+                                    icon: Icon(
+                                      confirmed ? Icons.check : Icons.add,
+                                    ),
+                                    label: Text(
+                                      confirmed
+                                          ? 'Ya confirmaste'
+                                          : 'También me afecta',
+                                    ),
+                                  );
+                                },
+                              ),
                       ),
                       if (open && profile != null) ...[
                         const SizedBox(height: 8),
@@ -321,9 +323,8 @@ class _IncidentUpdateFormState extends State<_IncidentUpdateForm> {
     } on StateError catch (error) {
       if (mounted) _message(error.message);
     } catch (_) {
-      if (mounted) {
+      if (mounted)
         _message('No se pudo enviar la aportación. Revisa tu conexión.');
-      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:zita_conecta/reports/comment_reads.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/report_folio.dart';
 
@@ -16,7 +15,6 @@ class MyReportCommentsPage extends StatefulWidget {
 
 class _MyReportCommentsPageState extends State<MyReportCommentsPage> {
   late final _reports = ReportRepository().watchMyReports(widget.userId);
-  late final _reads = CommentReads().watchReads(widget.userId);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -36,84 +34,24 @@ class _MyReportCommentsPageState extends State<MyReportCommentsPage> {
         if (reports.isEmpty) {
           return const Center(child: Text('Aún no tienes reportes.'));
         }
-        return StreamBuilder<Map<String, Timestamp>>(
-          stream: _reads,
-          builder: (context, readsSnapshot) {
-            final reads = readsSnapshot.data ?? const <String, Timestamp>{};
-            return ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: reports.length,
-              itemBuilder: (context, index) {
-                final report = reports[index];
-                return Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.forum_outlined),
-                    title: Text(
-                      report.data()['category'] as String? ?? 'Reporte',
-                    ),
-                    subtitle: Text(reportFolio(report.id, report.data())),
-                    trailing: readsSnapshot.hasData
-                        ? _UnreadBadge(
-                            key: ValueKey(report.id),
-                            reportId: report.id,
-                            userId: widget.userId,
-                            seenAt: reads[report.id],
-                          )
-                        : const Icon(Icons.chevron_right),
-                    onTap: () => ReportCommentsPage.open(context, report.id),
-                  ),
-                );
-              },
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: reports.length,
+          itemBuilder: (context, index) {
+            final report = reports[index];
+            return Card(
+              child: ListTile(
+                leading: const Icon(Icons.forum_outlined),
+                title: Text(report.data()['category'] as String? ?? 'Reporte'),
+                subtitle: Text(reportFolio(report.id, report.data())),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => ReportCommentsPage.open(context, report.id),
+              ),
             );
           },
         );
       },
     ),
-  );
-}
-
-class _UnreadBadge extends StatefulWidget {
-  const _UnreadBadge({
-    super.key,
-    required this.reportId,
-    required this.userId,
-    required this.seenAt,
-  });
-
-  final String reportId;
-  final String userId;
-  final Timestamp? seenAt;
-
-  @override
-  State<_UnreadBadge> createState() => _UnreadBadgeState();
-}
-
-class _UnreadBadgeState extends State<_UnreadBadge> {
-  late Stream<int> _unread = _watch();
-
-  Stream<int> _watch() => CommentReads().watchUnread(
-    reportId: widget.reportId,
-    userId: widget.userId,
-    seenAt: widget.seenAt,
-  );
-
-  @override
-  void didUpdateWidget(_UnreadBadge oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.seenAt != widget.seenAt) _unread = _watch();
-  }
-
-  @override
-  Widget build(BuildContext context) => StreamBuilder<int>(
-    stream: _unread,
-    builder: (context, snapshot) {
-      final unread = snapshot.data ?? 0;
-      if (unread == 0) return const Icon(Icons.chevron_right);
-      return Badge.count(
-        count: unread,
-        child: const Icon(Icons.mark_chat_unread_outlined),
-      );
-    },
   );
 }
 
@@ -144,21 +82,6 @@ class _ReportCommentsPageState extends State<ReportCommentsPage> {
   late Stream<QuerySnapshot<Map<String, dynamic>>> _stream = _watch(30);
   int _limit = 30;
   bool _sending = false;
-  Timestamp? _markedSeen;
-
-  void _markSeen(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
-    final userId = FirebaseAuth.instance.currentUser?.uid;
-    if (userId == null || docs.isEmpty) return;
-    final latest = docs.first.data()['createdAt'];
-    if (latest is! Timestamp) return;
-    final marked = _markedSeen;
-    if (marked != null && latest.compareTo(marked) <= 0) return;
-
-    _markedSeen = latest;
-    CommentReads()
-        .markRead(userId: userId, reportId: widget.reportId, seenAt: latest)
-        .catchError((Object _) {});
-  }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> _watch(int limit) =>
       _comments.orderBy('createdAt', descending: true).limit(limit).snapshots();
@@ -200,7 +123,6 @@ class _ReportCommentsPageState extends State<ReportCommentsPage> {
   String _role(Object? role) => switch (role) {
     'admin' => 'Administrador',
     'departmentHead' => 'Responsable de departamento',
-    'municipalWorker' => 'Personal municipal',
     _ => 'Ciudadano',
   };
 
@@ -229,7 +151,6 @@ class _ReportCommentsPageState extends State<ReportCommentsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final viewerId = FirebaseAuth.instance.currentUser?.uid;
-          _markSeen(documents);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

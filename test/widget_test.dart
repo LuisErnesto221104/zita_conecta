@@ -9,7 +9,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:zita_conecta/app/app.dart';
 import 'package:zita_conecta/home/home.dart';
 import 'package:zita_conecta/login/login.dart';
-import 'package:zita_conecta/reports/report_category_catalog.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/report_status_catalog.dart';
 import 'package:zita_conecta/sign_up/sign_up.dart';
@@ -42,16 +41,13 @@ void main() {
       expect(const Email.dirty('usuario@zitacuaro.tecnm.mx').isValid, isTrue);
     });
 
-    test(
-      'Password exige mínimo 8 caracteres alfanuméricos con letra y dígito',
-      () {
-        expect(const Password.pure().isValid, isFalse);
-        expect(const Password.dirty('corta1').isValid, isFalse);
-        expect(const Password.dirty('sololetras').isValid, isFalse);
-        expect(const Password.dirty('12345678').isValid, isFalse);
-        expect(const Password.dirty('Zita2026').isValid, isTrue);
-      },
-    );
+    test('Password exige mínimo 8 caracteres alfanuméricos con letra y dígito', () {
+      expect(const Password.pure().isValid, isFalse);
+      expect(const Password.dirty('corta1').isValid, isFalse);
+      expect(const Password.dirty('sololetras').isValid, isFalse);
+      expect(const Password.dirty('12345678').isValid, isFalse);
+      expect(const Password.dirty('Zita2026').isValid, isTrue);
+    });
 
     test('ConfirmedPassword verifica coincidencia exacta', () {
       const match = ConfirmedPassword.dirty(
@@ -68,25 +64,24 @@ void main() {
   });
 
   group('Catálogos de reportes y estatus', () {
-    test(
-      'reportStatusLabel devuelve etiquetas por defecto y personalizadas',
-      () {
-        expect(reportStatusLabel('received'), 'Recibido');
-        expect(reportStatusLabel('inProgress'), 'En atención');
-        expect(reportStatusLabel('resolved'), 'Resuelto');
-        expect(reportStatusLabel('unknown_key'), 'Sin estatus');
-        expect(
-          reportStatusLabel('received', {'received': 'Folio recibido'}),
-          'Folio recibido',
-        );
-        expect(reportStatusLabel('received', {'received': '   '}), 'Recibido');
-      },
-    );
+    test('reportStatusLabel devuelve etiquetas por defecto y personalizadas', () {
+      expect(reportStatusLabel('received'), 'Recibido');
+      expect(reportStatusLabel('inProgress'), 'En atención');
+      expect(reportStatusLabel('resolved'), 'Resuelto');
+      expect(reportStatusLabel('unknown_key'), 'Sin estatus');
+      expect(
+        reportStatusLabel('received', {'received': 'Folio recibido'}),
+        'Folio recibido',
+      );
+      expect(
+        reportStatusLabel('received', {'received': '   '}),
+        'Recibido',
+      );
+    });
 
     test('ReportRepository expone las categorías municipales esperadas', () {
-      expect(ReportRepository.categories, defaultReportCategories);
       expect(
-        defaultReportCategories,
+        ReportRepository.categories,
         containsAll([
           'Baches',
           'Alumbrado público',
@@ -118,9 +113,9 @@ void main() {
     blocTest<AppBloc, AppState>(
       'emite authenticated cuando el stream de usuario emite un usuario válido',
       build: () {
-        when(
-          () => authRepository.user,
-        ).thenAnswer((_) => Stream.value(testUser));
+        when(() => authRepository.user).thenAnswer(
+          (_) => Stream.value(testUser),
+        );
         return AppBloc(authenticationRepository: authRepository);
       },
       act: (bloc) => bloc.add(const AppUserSubscriptionRequested()),
@@ -139,27 +134,21 @@ void main() {
       },
     );
 
-    test(
-      'onGenerateAppViewPages navega a LoginPage o HomePage según AppStatus',
-      () {
-        final unauthPages = onGenerateAppViewPages(
-          AppStatus.unauthenticated,
-          [],
-        );
-        expect(unauthPages, hasLength(1));
-        expect(
-          (unauthPages.single as MaterialPage<dynamic>).child,
-          isA<LoginPage>(),
-        );
+    test('onGenerateAppViewPages navega a LoginPage o HomePage según AppStatus', () {
+      final unauthPages = onGenerateAppViewPages(AppStatus.unauthenticated, []);
+      expect(unauthPages, hasLength(1));
+      expect(
+        (unauthPages.single as MaterialPage<dynamic>).child,
+        isA<LoginPage>(),
+      );
 
-        final authPages = onGenerateAppViewPages(AppStatus.authenticated, []);
-        expect(authPages, hasLength(1));
-        expect(
-          (authPages.single as MaterialPage<dynamic>).child,
-          isA<HomePage>(),
-        );
-      },
-    );
+      final authPages = onGenerateAppViewPages(AppStatus.authenticated, []);
+      expect(authPages, hasLength(1));
+      expect(
+        (authPages.single as MaterialPage<dynamic>).child,
+        isA<HomePage>(),
+      );
+    });
   });
 
   group('LoginCubit', () {
@@ -238,15 +227,6 @@ void main() {
             ),
       ],
     );
-    test('LogInWithEmailAndPasswordFailure.fromCode traduce invalid-credential al español', () {
-      final failure = LogInWithEmailAndPasswordFailure.fromCode(
-        'invalid-credential',
-      );
-      expect(
-        failure.message,
-        'Correo o contraseña incorrectos. Verifica tus datos.',
-      );
-    });
   });
 
   group('SignUpCubit', () {
@@ -302,9 +282,9 @@ void main() {
     blocTest<UserProfileCubit, UserProfileState>(
       'emite ProfileLoading y luego ProfileLoaded al cargar perfil',
       build: () {
-        when(
-          () => profileRepository.getOrCreateProfile(testUser),
-        ).thenAnswer((_) async => const UserProfile(role: UserRole.admin));
+        when(() => profileRepository.getOrCreateProfile(testUser)).thenAnswer(
+          (_) async => const UserProfile(role: UserRole.admin),
+        );
         return UserProfileCubit(profileRepository);
       },
       act: (cubit) => cubit.loadProfile(testUser),
@@ -341,50 +321,49 @@ void main() {
       when(() => authRepository.currentUser).thenReturn(User.empty);
     });
 
-    testWidgets(
-      'LoginPage renderiza formulario, valida entradas y navega a SignUpPage',
-      (tester) async {
-        await tester.pumpWidget(
-          RepositoryProvider.value(
-            value: authRepository,
-            child: MaterialApp(theme: theme, home: const LoginPage()),
-          ),
-        );
+    testWidgets('LoginPage renderiza formulario, valida entradas y navega a SignUpPage', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        RepositoryProvider.value(
+          value: authRepository,
+          child: MaterialApp(theme: theme, home: const LoginPage()),
+        ),
+      );
 
-        expect(find.text('ZitaConecta'), findsOneWidget);
-        expect(find.text('Iniciar sesión'), findsOneWidget);
+      expect(find.text('ZitaConecta'), findsOneWidget);
+      expect(find.text('Iniciar sesión'), findsOneWidget);
 
-        final loginButtonFinder = find.byKey(
-          const Key('loginForm_continue_raisedButton'),
-        );
-        expect(
-          tester.widget<FilledButton>(loginButtonFinder).onPressed,
-          isNull,
-        );
+      final loginButtonFinder = find.byKey(
+        const Key('loginForm_continue_raisedButton'),
+      );
+      expect(
+        tester.widget<FilledButton>(loginButtonFinder).onPressed,
+        isNull,
+      );
 
-        await tester.enterText(
-          find.byKey(const Key('loginForm_emailInput_textField')),
-          'ciudadano@zita.mx',
-        );
-        await tester.enterText(
-          find.byKey(const Key('loginForm_passwordInput_textField')),
-          'Password1',
-        );
-        await tester.pump();
+      await tester.enterText(
+        find.byKey(const Key('loginForm_emailInput_textField')),
+        'ciudadano@zita.mx',
+      );
+      await tester.enterText(
+        find.byKey(const Key('loginForm_passwordInput_textField')),
+        'Password1',
+      );
+      await tester.pump();
 
-        expect(
-          tester.widget<FilledButton>(loginButtonFinder).onPressed,
-          isNotNull,
-        );
+      expect(
+        tester.widget<FilledButton>(loginButtonFinder).onPressed,
+        isNotNull,
+      );
 
-        await tester.tap(
-          find.byKey(const Key('loginForm_createAccount_flatButton')),
-        );
-        await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('loginForm_createAccount_flatButton')),
+      );
+      await tester.pumpAndSettle();
 
-        expect(find.byType(SignUpPage), findsOneWidget);
-      },
-    );
+      expect(find.byType(SignUpPage), findsOneWidget);
+    });
 
     testWidgets('RoleDashboard muestra los módulos correctos para cada rol', (
       tester,
@@ -422,7 +401,6 @@ void main() {
       expect(find.text('Administrador'), findsOneWidget);
       expect(find.text('Validar reportes'), findsOneWidget);
       expect(find.text('Gestionar usuarios'), findsOneWidget);
-      expect(find.text('Catálogo de categorías'), findsOneWidget);
       expect(find.text('Estadísticas'), findsOneWidget);
 
       await tester.pumpWidget(

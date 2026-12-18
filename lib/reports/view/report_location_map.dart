@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -9,48 +10,44 @@ Uri directionsUri(double latitude, double longitude) => Uri.https(
   {'api': '1', 'destination': '$latitude,$longitude'},
 );
 
-class ReportLocationCard extends StatelessWidget {
-  const ReportLocationCard({
+class ReportLocationMap extends StatelessWidget {
+  const ReportLocationMap({
     super.key,
-    required this.latitude,
-    required this.longitude,
-    this.title = 'Ubicación del reporte',
-    this.showDirections = true,
+    required this.location,
+    this.height = 180,
   });
 
-  final double latitude;
-  final double longitude;
-  final String title;
-  final bool showDirections;
+  final GeoPoint location;
+  final double height;
 
   Future<void> _openDirections(BuildContext context) async {
     final opened = await launchUrl(
-      directionsUri(latitude, longitude),
+      directionsUri(location.latitude, location.longitude),
       mode: LaunchMode.externalApplication,
-    ).catchError((_) => false);
+    );
     if (!opened && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo abrir la navegación.')),
+        const SnackBar(content: Text('No se pudo abrir la app de mapas.')),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final point = LatLng(latitude, longitude);
+    final point = LatLng(location.latitude, location.longitude);
     final colors = Theme.of(context).colorScheme;
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 170,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: height,
             child: FlutterMap(
               options: MapOptions(
                 initialCenter: point,
-                initialZoom: 17,
+                initialZoom: 16,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
                 ),
@@ -64,41 +61,40 @@ class ReportLocationCard extends StatelessWidget {
                   markers: [
                     Marker(
                       point: point,
-                      width: 44,
-                      height: 44,
+                      width: 40,
+                      height: 40,
                       alignment: Alignment.topCenter,
                       child: Icon(
                         Icons.location_on,
-                        size: 44,
                         color: colors.error,
+                        size: 40,
                       ),
                     ),
                   ],
                 ),
-                const SimpleAttributionWidget(
-                  source: Text('OpenStreetMap contributors'),
-                ),
               ],
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.location_on_outlined),
-            title: Text(title),
-            subtitle: Text(
-              '${latitude.toStringAsFixed(6)}, ${longitude.toStringAsFixed(6)}',
-            ),
-          ),
-          if (showDirections)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: FilledButton.tonalIcon(
-                onPressed: () => _openDirections(context),
-                icon: const Icon(Icons.directions_outlined),
-                label: const Text('Cómo llegar'),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            const Icon(Icons.place_outlined, size: 18),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                '${location.latitude.toStringAsFixed(6)}, '
+                '${location.longitude.toStringAsFixed(6)}',
               ),
             ),
-        ],
-      ),
+            TextButton.icon(
+              onPressed: () => _openDirections(context),
+              icon: const Icon(Icons.directions_outlined),
+              label: const Text('Cómo llegar'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

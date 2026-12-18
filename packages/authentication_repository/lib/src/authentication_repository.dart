@@ -9,38 +9,30 @@ import 'package:meta/meta.dart';
 
 class SignUpWithEmailAndPasswordFailure implements Exception {
   const SignUpWithEmailAndPasswordFailure([
-    this.message = 'Ocurrió un error inesperado al crear la cuenta.',
+    this.message = 'An unknown exception occurred.',
   ]);
 
   factory SignUpWithEmailAndPasswordFailure.fromCode(String code) {
     switch (code) {
       case 'invalid-email':
         return const SignUpWithEmailAndPasswordFailure(
-          'El correo electrónico no es válido.',
+          'Email is not valid or badly formatted.',
         );
       case 'user-disabled':
         return const SignUpWithEmailAndPasswordFailure(
-          'Esta cuenta fue deshabilitada. Contacta al administrador.',
+          'This user has been disabled. Please contact support for help.',
         );
       case 'email-already-in-use':
         return const SignUpWithEmailAndPasswordFailure(
-          'Ya existe una cuenta registrada con ese correo.',
+          'An account already exists for that email.',
         );
       case 'operation-not-allowed':
         return const SignUpWithEmailAndPasswordFailure(
-          'El registro con correo no está habilitado.',
+          'Operation is not allowed.  Please contact support.',
         );
       case 'weak-password':
         return const SignUpWithEmailAndPasswordFailure(
-          'Ingresa una contraseña más segura.',
-        );
-      case 'too-many-requests':
-        return const SignUpWithEmailAndPasswordFailure(
-          'Demasiados intentos. Espera un momento e inténtalo de nuevo.',
-        );
-      case 'network-request-failed':
-        return const SignUpWithEmailAndPasswordFailure(
-          'Sin conexión a internet. Revisa tu red e inténtalo de nuevo.',
+          'Please enter a stronger password.',
         );
       default:
         return const SignUpWithEmailAndPasswordFailure();
@@ -52,36 +44,26 @@ class SignUpWithEmailAndPasswordFailure implements Exception {
 
 class LogInWithEmailAndPasswordFailure implements Exception {
   const LogInWithEmailAndPasswordFailure([
-    this.message = 'No se pudo iniciar sesión. Inténtalo de nuevo.',
+    this.message = 'An unknown exception occurred.',
   ]);
 
   factory LogInWithEmailAndPasswordFailure.fromCode(String code) {
     switch (code) {
       case 'invalid-email':
         return const LogInWithEmailAndPasswordFailure(
-          'El correo electrónico no es válido.',
+          'Email is not valid or badly formatted.',
         );
       case 'user-disabled':
         return const LogInWithEmailAndPasswordFailure(
-          'Esta cuenta fue deshabilitada. Contacta al administrador.',
+          'This user has been disabled. Please contact support for help.',
         );
       case 'user-not-found':
         return const LogInWithEmailAndPasswordFailure(
-          'No encontramos una cuenta con ese correo.',
+          'Email is not found, please create an account.',
         );
       case 'wrong-password':
-      case 'invalid-credential':
-      case 'INVALID_LOGIN_CREDENTIALS':
         return const LogInWithEmailAndPasswordFailure(
-          'Correo o contraseña incorrectos. Verifica tus datos.',
-        );
-      case 'too-many-requests':
-        return const LogInWithEmailAndPasswordFailure(
-          'Demasiados intentos fallidos. Inténtalo más tarde.',
-        );
-      case 'network-request-failed':
-        return const LogInWithEmailAndPasswordFailure(
-          'Sin conexión a internet. Revisa tu red e inténtalo de nuevo.',
+          'Incorrect password, please try again.',
         );
       default:
         return const LogInWithEmailAndPasswordFailure();
@@ -93,46 +75,42 @@ class LogInWithEmailAndPasswordFailure implements Exception {
 
 class LogInWithGoogleFailure implements Exception {
   const LogInWithGoogleFailure([
-    this.message = 'No se pudo iniciar sesión con Google.',
+    this.message = 'An unknown exception occurred.',
   ]);
 
   factory LogInWithGoogleFailure.fromCode(String code) {
     switch (code) {
       case 'account-exists-with-different-credential':
         return const LogInWithGoogleFailure(
-          'Ya existe una cuenta con ese correo usando otro método de acceso.',
+          'Account exists with different credentials.',
         );
       case 'invalid-credential':
         return const LogInWithGoogleFailure(
-          'La credencial de Google expiró o no es válida.',
+          'The credential received is malformed or has expired.',
         );
       case 'operation-not-allowed':
         return const LogInWithGoogleFailure(
-          'El acceso con Google no está habilitado.',
+          'Operation is not allowed.  Please contact support.',
         );
       case 'user-disabled':
         return const LogInWithGoogleFailure(
-          'Esta cuenta fue deshabilitada. Contacta al administrador.',
+          'This user has been disabled. Please contact support for help.',
         );
       case 'user-not-found':
         return const LogInWithGoogleFailure(
-          'No encontramos una cuenta asociada a ese correo.',
+          'Email is not found, please create an account.',
         );
       case 'wrong-password':
         return const LogInWithGoogleFailure(
-          'Contraseña incorrecta. Inténtalo de nuevo.',
+          'Incorrect password, please try again.',
         );
       case 'invalid-verification-code':
         return const LogInWithGoogleFailure(
-          'El código de verificación no es válido.',
+          'The credential verification code received is invalid.',
         );
       case 'invalid-verification-id':
         return const LogInWithGoogleFailure(
-          'El identificador de verificación no es válido.',
-        );
-      case 'network-request-failed':
-        return const LogInWithGoogleFailure(
-          'Sin conexión a internet. Revisa tu red e inténtalo de nuevo.',
+          'The credential verification ID received is invalid.',
         );
       default:
         return const LogInWithGoogleFailure();
@@ -177,13 +155,10 @@ class AuthenticationRepository {
 
   Future<void> signUp({required String email, required String password}) async {
     try {
-      final credential = await _firebaseAuth.createUserWithEmailAndPassword(
+      await _firebaseAuth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
-      try {
-        await credential.user?.sendEmailVerification();
-      } on Exception catch (_) {}
     } on firebase_auth.FirebaseAuthException catch (e, stackTrace) {
       Error.throwWithStackTrace(
         SignUpWithEmailAndPasswordFailure.fromCode(e.code),
@@ -222,7 +197,10 @@ class AuthenticationRepository {
         stackTrace,
       );
     } on Exception catch (_, stackTrace) {
-      Error.throwWithStackTrace(const LogInWithGoogleFailure(), stackTrace);
+      Error.throwWithStackTrace(
+        const LogInWithGoogleFailure(),
+        stackTrace,
+      );
     }
   }
 
@@ -250,7 +228,10 @@ class AuthenticationRepository {
 
   Future<void> logOut() async {
     try {
-      await Future.wait([_firebaseAuth.signOut(), _googleSignIn.signOut()]);
+      await Future.wait([
+        _firebaseAuth.signOut(),
+        _googleSignIn.signOut(),
+      ]);
     } on Exception catch (_, stackTrace) {
       Error.throwWithStackTrace(LogOutFailure(), stackTrace);
     }

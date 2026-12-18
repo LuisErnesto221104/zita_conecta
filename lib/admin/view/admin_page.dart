@@ -224,6 +224,9 @@ class _AdminPageState extends State<AdminPage> {
         appBar: AppBar(
           title: const Text('Administración'),
           bottom: const TabBar(
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
+            indicatorColor: Color(0xFF35D3AD),
             tabs: [
               Tab(text: 'Departamentos'),
               Tab(text: 'Usuarios'),

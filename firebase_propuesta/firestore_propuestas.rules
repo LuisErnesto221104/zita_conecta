@@ -113,10 +113,6 @@ service cloud.firestore {
   allow delete: if signedIn() && resource.data.uid == request.auth.uid;
 }
 
-    match /users/{userId}/commentReads/{reportId} {
-      allow read, write: if signedIn() && request.auth.uid == userId;
-    }
-
     match /users/{userId}/notificationReads/{reportId} {
   function ownsInbox() {
     return signedIn() && request.auth.uid == userId;

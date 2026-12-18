@@ -7,7 +7,7 @@ import 'package:zita_conecta/reports/incident_repository.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/view/incident_staff_page.dart';
 import 'package:zita_conecta/reports/report_folio.dart';
-import 'package:zita_conecta/reports/view/report_location_card.dart';
+import 'package:zita_conecta/reports/view/report_location_map.dart';
 
 class AdminReportsPage extends StatefulWidget {
   const AdminReportsPage({super.key, required this.adminId});
@@ -74,9 +74,9 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
 
               return Card(
                 child: ListTile(
-                  leading: Icon(
-                    Icons.assignment_late_outlined,
-                    color: Theme.of(context).colorScheme.primary,
+                  leading: const Icon(
+                    Icons.assignment_late,
+                    color: Color(0xFF0D9488),
                   ),
                   title: Text(report['category'] as String),
                   subtitle: Text(
@@ -140,10 +140,6 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
   void initState() {
     super.initState();
     photo = reportRepository.getInitialPhoto(widget.reportId);
-    final suggested = widget.report['suggestedPriority'];
-    if (suggested is String && incidentPriorities.containsKey(suggested)) {
-      _priority = suggested;
-    }
     departments = adminRepository.watchDepartments();
   }
 
@@ -251,16 +247,13 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
           Text(friendlyFolioFromStored(widget.report['folio'] as String)),
           const SizedBox(height: 12),
           Text(widget.report['description'] as String),
-          if (widget.report['aiFlagged'] == true ||
-              widget.report['suggestedPriority'] is String) ...[
-            const SizedBox(height: 12),
-            _AiReviewNote(report: widget.report),
-          ],
           const SizedBox(height: 16),
-          ReportLocationCard(
-            latitude: location.latitude,
-            longitude: location.longitude,
+          const Text(
+            'Ubicación del reporte',
+            style: TextStyle(fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 8),
+          ReportLocationMap(location: location),
           const SizedBox(height: 20),
           StreamBuilder<List<Department>>(
             stream: departments,
@@ -350,53 +343,13 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: saving ? null : () => review(reject: true),
-            icon: Icon(
-              Icons.cancel_outlined,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            label: Text(
+            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+            label: const Text(
               'Rechazar reporte',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              style: TextStyle(color: Colors.red),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AiReviewNote extends StatelessWidget {
-  const _AiReviewNote({required this.report});
-
-  final Map<String, dynamic> report;
-
-  @override
-  Widget build(BuildContext context) {
-    final flagged = report['aiFlagged'] == true;
-    final priority = incidentPriorities[report['suggestedPriority']];
-    final colors = Theme.of(context).colorScheme;
-
-    return Card(
-      color: flagged ? colors.errorContainer : colors.secondaryContainer,
-      child: ListTile(
-        leading: Icon(
-          flagged ? Icons.report_gmailerrorred_outlined : Icons.auto_awesome,
-          color: flagged ? colors.onErrorContainer : colors.secondary,
-        ),
-        title: Text(
-          flagged
-              ? 'El asistente con IA marcó esta foto para revisión'
-              : 'Sugerencia del asistente con IA',
-        ),
-        subtitle: Text(
-          [
-            if (flagged)
-              'La IA consideró que la foto no muestra un problema urbano o es '
-                  'inapropiada, pero el ciudadano decidió enviarla.',
-            if (priority != null) 'Prioridad sugerida: $priority.',
-            'Tú decides la prioridad final.',
-          ].join(' '),
-        ),
       ),
     );
   }

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/report_folio.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/view/report_detail_page.dart';
-import 'package:zita_conecta/reports/view/offline_status_banner.dart';
 
 class MyReportsPage extends StatefulWidget {
   const MyReportsPage({super.key, required this.userId});
@@ -119,9 +118,6 @@ class _MyReportsPageState extends State<MyReportsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Mis reportes')),
-      bottomNavigationBar: SafeArea(
-        child: OfflineStatusBanner(citizenId: widget.userId),
-      ),
 
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: reports,
@@ -161,9 +157,9 @@ class _MyReportsPageState extends State<MyReportsPage> {
 
               return Card(
                 child: ListTile(
-                  leading: Icon(
-                    Icons.assignment_outlined,
-                    color: Theme.of(context).colorScheme.primary,
+                  leading: const Icon(
+                    Icons.assignment,
+                    color: Color(0xFF0D9488),
                   ),
 
                   title: Text(report['category'] as String),

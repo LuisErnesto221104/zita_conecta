@@ -11,7 +11,9 @@ class LoginPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
+      backgroundColor: colors.primary,
       body: BlocProvider(
         create: (_) => LoginCubit(context.read<AuthenticationRepository>()),
         child: const SafeArea(child: LoginForm()),

@@ -74,21 +74,23 @@ class _IncidentsMapPageState extends State<IncidentsMapPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: StreamBuilder<List<String>>(
                   stream: _categories,
-                  builder: (context, categoriesSnapshot) {
-                    final categories =
-                        categoriesSnapshot.data ?? defaultReportCategories;
-                    final selected = categories.contains(_category)
-                        ? _category!
-                        : '';
+                  initialData: ReportRepository.categories,
+                  builder: (context, catalog) {
+                    final options = <String>{
+                      ...?catalog.data,
+                      for (final doc in documents)
+                        if (doc.data()['category'] case final String name) name,
+                      ?_category,
+                    };
                     return DropdownButton<String>(
                       isExpanded: true,
-                      value: selected,
+                      value: _category ?? '',
                       items: [
                         const DropdownMenuItem(
                           value: '',
                           child: Text('Todas las categorías'),
                         ),
-                        for (final category in categories)
+                        for (final category in options)
                           DropdownMenuItem(
                             value: category,
                             child: Text(category),
