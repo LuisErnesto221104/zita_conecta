@@ -4,15 +4,12 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Enlace a Google Maps con la ruta hacia el punto del reporte.
 Uri directionsUri(double latitude, double longitude) => Uri.https(
   'www.google.com',
   '/maps/dir/',
   {'api': '1', 'destination': '$latitude,$longitude'},
 );
 
-/// Minimapa con el punto del reporte, sus coordenadas y un botón
-/// «Cómo llegar» que abre la app de mapas del teléfono.
 class ReportLocationMap extends StatelessWidget {
   const ReportLocationMap({
     super.key,

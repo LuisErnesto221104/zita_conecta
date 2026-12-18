@@ -241,7 +241,6 @@ class _ChangePasswordPageState extends State<_ChangePasswordPage> {
   }
 }
 
-/// Muestra el nombre del usuario y permite cambiarlo.
 class _NameTile extends StatefulWidget {
   const _NameTile({required this.user});
 
@@ -265,8 +264,6 @@ class _NameTileState extends State<_NameTile> {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      // El nombre vive en Firebase Auth y en el perfil de Firestore, que es
-      // el que ven el administrador y los responsables.
       await widget.user.updateDisplayName(name);
       await FirebaseFirestore.instance
           .collection('users')

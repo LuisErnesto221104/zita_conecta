@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Un paso en la línea de tiempo de un reporte.
 class ReportHistoryEntry {
   const ReportHistoryEntry({
     required this.at,
@@ -13,7 +12,6 @@ class ReportHistoryEntry {
   final String title;
   final String? note;
 
-  /// Marca pasos negativos (rechazo, reparación devuelta) para resaltarlos.
   final bool isProblem;
 }
 
@@ -22,8 +20,6 @@ DateTime? _date(Object? value) => value is Timestamp ? value.toDate() : null;
 String? _text(Object? value) =>
     value is String && value.trim().isNotEmpty ? value.trim() : null;
 
-/// Arma el historial con las fechas que el reporte ya guarda en cada etapa,
-/// sin necesitar una colección aparte. Funciona también con reportes viejos.
 List<ReportHistoryEntry> buildReportHistory(Map<String, dynamic> report) {
   final status = report['status'];
   final entries = <ReportHistoryEntry>[];
@@ -60,7 +56,6 @@ List<ReportHistoryEntry> buildReportHistory(Map<String, dynamic> report) {
   final resubmittedAt = _date(report['resubmittedAt']);
   add(report['resubmittedAt'], 'Corregido y reenviado a revisión');
 
-  // Tras reenviar, la revisión anterior ya está en `previousRejections`.
   final reviewedAt = _date(report['reviewedAt']);
   final reviewIsCurrent =
       reviewedAt != null &&

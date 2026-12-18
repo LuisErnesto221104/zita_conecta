@@ -2,8 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/report_category_catalog.dart';
 
-/// Catálogo de categorías: el administrador crea, renombra y elimina las
-/// categorías que el ciudadano puede elegir al levantar un reporte.
 class AdminReportCategoriesPage extends StatefulWidget {
   const AdminReportCategoriesPage({super.key});
 

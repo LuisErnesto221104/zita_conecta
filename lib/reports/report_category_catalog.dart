@@ -1,7 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Categorías con las que arranca la app y que se usan mientras el
-/// administrador no haya guardado su propio catálogo.
 const defaultReportCategories = [
   'Baches',
   'Alumbrado público',
@@ -11,7 +9,6 @@ const defaultReportCategories = [
   'Parques y jardines',
 ];
 
-/// Lee la lista guardada; si no existe o está vacía usa las predeterminadas.
 List<String> parseCategoryNames(Map<String, dynamic>? data) {
   final names = data?['names'];
   if (names is! List) return defaultReportCategories;
@@ -22,7 +19,6 @@ List<String> parseCategoryNames(Map<String, dynamic>? data) {
   return parsed.isEmpty ? defaultReportCategories : parsed;
 }
 
-/// Valida un nombre nuevo contra la lista actual. Devuelve el error o `null`.
 String? validateCategoryName(
   String name,
   List<String> current, {
@@ -37,9 +33,6 @@ String? validateCategoryName(
   return duplicated ? 'Ya existe una categoría con ese nombre.' : null;
 }
 
-/// Catálogo de categorías administrable, guardado en un solo documento
-/// (`report_settings/categories`) para que las reglas de Firestore puedan
-/// validar la categoría de cada reporte nuevo.
 class ReportCategoryCatalog {
   ReportCategoryCatalog({FirebaseFirestore? firestore})
     : _document = (firestore ?? FirebaseFirestore.instance)

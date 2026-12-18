@@ -8,14 +8,10 @@ import 'dart:async';
 class ReportRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  /// Categorías iniciales; el catálogo vigente lo administra el
-  /// administrador (ver [ReportCategoryCatalog]).
   static const categories = defaultReportCategories;
 
-  /// Estados en los que un reporte ya no cuenta como abierto.
   static const finishedStatuses = {'closed', 'rejected'};
 
-  /// Distancia máxima para considerar que dos reportes son del mismo lugar.
   static const duplicateRadiusMeters = 30.0;
 
   Future<String> createReport({
@@ -384,7 +380,6 @@ class ReportRepository {
     return matches.take(3).toList();
   }
 
-  /// Ids de los reportes del usuario. Usa la caché si no hay conexión.
   Future<Set<String>> myReportIds(String userId) async {
     final snapshot = await _firestore
         .collection('reports')
@@ -393,12 +388,9 @@ class ReportRepository {
     return {for (final document in snapshot.docs) document.id};
   }
 
-  /// Las incidencias públicas usan el mismo id que el reporte que las originó.
   Future<bool> isMyReport(String reportId, String userId) async =>
       (await myReportIds(userId)).contains(reportId);
 
-  /// Busca un reporte abierto del mismo usuario, con la misma categoría y a
-  /// menos de [duplicateRadiusMeters]. Devuelve su id o `null`.
   Future<String?> findMyOpenDuplicate({
     required String userId,
     required String category,
@@ -430,8 +422,6 @@ class ReportRepository {
     return null;
   }
 
-  /// El ciudadano corrige un reporte rechazado y lo vuelve a enviar a
-  /// revisión. El motivo del rechazo anterior se conserva en el historial.
   Future<void> resubmitReport({
     required String reportId,
     required String category,
@@ -542,7 +532,6 @@ class ReportRepository {
   }
 }
 
-/// Se lanza al intentar confirmar «También me afecta» en un reporte propio.
 class OwnReportException implements Exception {
   const OwnReportException();
 

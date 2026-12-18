@@ -21,7 +21,6 @@ class NewReportPage extends StatefulWidget {
 
   final String userId;
 
-  /// Si se indica, la pantalla corrige y reenvía ese reporte rechazado.
   final String? editReportId;
   final Map<String, dynamic>? initialReport;
 
@@ -205,7 +204,6 @@ class _NewReportPageState extends State<NewReportPage> {
     if (!mounted) return false;
     if (matches.isEmpty) return true;
 
-    // No se ofrecen las incidencias que nacieron de mis propios reportes.
     final mine = await _repository.myReportIds(widget.userId);
     matches.removeWhere((match) => mine.contains(match.id));
     if (!mounted) return false;
@@ -358,8 +356,6 @@ class _NewReportPageState extends State<NewReportPage> {
     }
   }
 
-  /// Evita que el mismo usuario envíe dos veces el mismo problema
-  /// (misma categoría en el mismo lugar) mientras el primero siga abierto.
   Future<bool> _isDuplicate(String category, LatLng location) async {
     final String? duplicateId;
     try {
@@ -476,8 +472,6 @@ class _NewReportPageState extends State<NewReportPage> {
                     builder: (context, snapshot) {
                       final names = [
                         ...?snapshot.data,
-                        // Una categoría eliminada del catálogo sigue visible
-                        // al corregir un reporte que ya la tenía.
                         if (_category != null &&
                             !(snapshot.data ?? const []).contains(_category))
                           _category!,

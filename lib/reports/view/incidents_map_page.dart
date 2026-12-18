@@ -76,8 +76,6 @@ class _IncidentsMapPageState extends State<IncidentsMapPage> {
                   stream: _categories,
                   initialData: ReportRepository.categories,
                   builder: (context, catalog) {
-                    // Catálogo vigente más las categorías que ya tienen
-                    // incidencias publicadas (aunque se hayan eliminado).
                     final options = <String>{
                       ...?catalog.data,
                       for (final doc in documents)

@@ -368,7 +368,6 @@ void main() {
     testWidgets('RoleDashboard muestra los módulos correctos para cada rol', (
       tester,
     ) async {
-      // Pantalla alta para que la lista muestre todos los módulos del admin.
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -392,21 +391,18 @@ void main() {
         );
       }
 
-      // Ciudadano
       await tester.pumpWidget(buildDashboard(UserRole.citizen));
       expect(find.text('Ciudadano'), findsOneWidget);
       expect(find.text('Nuevo reporte'), findsOneWidget);
       expect(find.text('Mis reportes'), findsOneWidget);
       expect(find.text('Mapa de incidencias'), findsOneWidget);
 
-      // Administrador
       await tester.pumpWidget(buildDashboard(UserRole.admin));
       expect(find.text('Administrador'), findsOneWidget);
       expect(find.text('Validar reportes'), findsOneWidget);
       expect(find.text('Gestionar usuarios'), findsOneWidget);
       expect(find.text('Estadísticas'), findsOneWidget);
 
-      // Responsable de departamento
       await tester.pumpWidget(
         buildDashboard(UserRole.departmentHead, departmentId: 'obras-publicas'),
       );
@@ -415,7 +411,6 @@ void main() {
       expect(find.text('Asignar personal'), findsOneWidget);
       expect(find.text('Verificar reparaciones'), findsOneWidget);
 
-      // Personal municipal
       await tester.pumpWidget(
         buildDashboard(
           UserRole.municipalWorker,

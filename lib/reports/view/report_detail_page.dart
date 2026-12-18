@@ -7,8 +7,6 @@ import 'package:zita_conecta/reports/report_status_catalog.dart';
 import 'package:zita_conecta/reports/view/new_report_page.dart';
 import 'package:zita_conecta/reports/view/report_location_map.dart';
 
-/// Detalle de un reporte del ciudadano: foto, ubicación, estado, motivo del
-/// rechazo (si lo hubo) e historial. Desde aquí corrige y reenvía.
 class ReportDetailPage extends StatefulWidget {
   const ReportDetailPage({
     super.key,
@@ -20,7 +18,6 @@ class ReportDetailPage extends StatefulWidget {
   final String userId;
   final String reportId;
 
-  /// Abre la revisión de la reparación cuando el reporte está resuelto.
   final void Function(String reportId, String evidenceId)? onReviewResolution;
 
   @override
