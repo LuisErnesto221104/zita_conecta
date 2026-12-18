@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:zita_conecta/reports/report_category_catalog.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/view/incident_detail_page.dart';
 
@@ -15,6 +16,7 @@ class IncidentsMapPage extends StatefulWidget {
 
 class _IncidentsMapPageState extends State<IncidentsMapPage> {
   late final _incidents = ReportRepository().watchPublicIncidents();
+  late final _categories = ReportCategoryCatalog().watchNames();
   String? _category;
 
   @override
@@ -25,7 +27,9 @@ class _IncidentsMapPageState extends State<IncidentsMapPage> {
         stream: _incidents,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('No se pudieron cargar las incidencias.'));
+            return const Center(
+              child: Text('No se pudieron cargar las incidencias.'),
+            );
           }
           final documents = snapshot.data?.docs;
           if (documents == null) {
@@ -68,25 +72,45 @@ class _IncidentsMapPageState extends State<IncidentsMapPage> {
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: _category ?? '',
-                  items: [
-                    const DropdownMenuItem(
-                      value: '',
-                      child: Text('Todas las categorías'),
-                    ),
-                    for (final category in ReportRepository.categories)
-                      DropdownMenuItem(value: category, child: Text(category)),
-                  ],
-                  onChanged: (value) =>
-                      setState(() => _category = value == '' ? null : value),
+                child: StreamBuilder<List<String>>(
+                  stream: _categories,
+                  initialData: ReportRepository.categories,
+                  builder: (context, catalog) {
+                    // Catálogo vigente más las categorías que ya tienen
+                    // incidencias publicadas (aunque se hayan eliminado).
+                    final options = <String>{
+                      ...?catalog.data,
+                      for (final doc in documents)
+                        if (doc.data()['category'] case final String name) name,
+                      ?_category,
+                    };
+                    return DropdownButton<String>(
+                      isExpanded: true,
+                      value: _category ?? '',
+                      items: [
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('Todas las categorías'),
+                        ),
+                        for (final category in options)
+                          DropdownMenuItem(
+                            value: category,
+                            child: Text(category),
+                          ),
+                      ],
+                      onChanged: (value) => setState(
+                        () => _category = value == '' ? null : value,
+                      ),
+                    );
+                  },
                 ),
               ),
               if (markers.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(8),
-                  child: Text('No hay incidencias publicadas para este filtro.'),
+                  child: Text(
+                    'No hay incidencias publicadas para este filtro.',
+                  ),
                 ),
               Expanded(
                 child: Stack(
@@ -113,7 +137,9 @@ class _IncidentsMapPageState extends State<IncidentsMapPage> {
                         color: Colors.white,
                         child: TextButton(
                           onPressed: () => launchUrl(
-                            Uri.parse('https://www.openstreetmap.org/copyright'),
+                            Uri.parse(
+                              'https://www.openstreetmap.org/copyright',
+                            ),
                             mode: LaunchMode.externalApplication,
                           ),
                           child: const Text('© OpenStreetMap contributors'),

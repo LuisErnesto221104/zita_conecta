@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
 
 class ReportNotificationsPage extends StatefulWidget {
   const ReportNotificationsPage({super.key, required this.userId});
@@ -145,7 +146,9 @@ class _ReportNotificationsPageState extends State<ReportNotificationsPage> {
                             : Icons.notifications_none,
                       ),
                       title: Text(_message(data['status'])),
-                      subtitle: Text('${data['folio']}\n$dateText · $timeText'),
+                      subtitle: Text(
+                        '${friendlyFolioFromStored('${data['folio']}')}\n$dateText · $timeText',
+                      ),
                       trailing: isNew ? const Text('Nuevo') : null,
                       onTap: isNew
                           ? () => _markRead(report.id, changedAt)

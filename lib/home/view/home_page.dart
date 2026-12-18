@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zita_conecta/admin/view/admin_page.dart';
 import 'package:zita_conecta/admin/view/admin_reports_page.dart';
+import 'package:zita_conecta/admin/view/admin_report_categories_page.dart';
 import 'package:zita_conecta/admin/view/admin_report_statuses_page.dart';
 import 'package:zita_conecta/admin/view/admin_statistics_page.dart';
 import 'package:zita_conecta/app/app.dart';
@@ -188,6 +189,12 @@ class RoleDashboard extends StatelessWidget {
           detail: 'Configura los nombres de los estados del reporte',
           icon: Icons.rule_outlined,
           page: const AdminReportStatusesPage(),
+        ),
+        (
+          title: 'Catálogo de categorías',
+          detail: 'Crea, edita y elimina las categorías de reporte',
+          icon: Icons.category_outlined,
+          page: const AdminReportCategoriesPage(),
         ),
         (
           title: 'Estadísticas',

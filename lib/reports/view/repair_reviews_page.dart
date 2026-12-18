@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
 
 class RepairReviewsPage extends StatefulWidget {
   const RepairReviewsPage({
@@ -133,7 +134,9 @@ class _RepairReviewsPageState extends State<RepairReviewsPage> {
               for (final report in reports)
                 ListTile(
                   title: Text(report.data()['category'] as String),
-                  subtitle: Text(report.data()['folio'] as String),
+                  subtitle: Text(
+                    friendlyFolioFromStored(report.data()['folio'] as String),
+                  ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _saving
                       ? null

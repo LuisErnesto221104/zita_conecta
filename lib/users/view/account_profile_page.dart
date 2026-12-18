@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -18,6 +19,7 @@ class AccountProfilePage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (user != null) _NameTile(user: user),
           if (email != null)
             Card(
               child: ListTile(
@@ -235,6 +237,124 @@ class _ChangePasswordPageState extends State<_ChangePasswordPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Muestra el nombre del usuario y permite cambiarlo.
+class _NameTile extends StatefulWidget {
+  const _NameTile({required this.user});
+
+  final User user;
+
+  @override
+  State<_NameTile> createState() => _NameTileState();
+}
+
+class _NameTileState extends State<_NameTile> {
+  late String _name = widget.user.displayName?.trim() ?? '';
+  bool _saving = false;
+
+  Future<void> _edit() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _NameDialog(initial: _name),
+    );
+    if (name == null || name == _name || !mounted) return;
+
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      // El nombre vive en Firebase Auth y en el perfil de Firestore, que es
+      // el que ven el administrador y los responsables.
+      await widget.user.updateDisplayName(name);
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.user.uid)
+          .update({'name': name});
+      if (!mounted) return;
+      setState(() => _name = name);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Nombre actualizado.')),
+      );
+    } on FirebaseException catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('No se pudo guardar el nombre (${error.code}).'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.badge_outlined),
+        title: const Text('Nombre'),
+        subtitle: Text(_name.isEmpty ? 'Sin nombre' : _name),
+        trailing: _saving
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.edit_outlined),
+        onTap: _saving ? null : _edit,
+      ),
+    );
+  }
+}
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.length < 2 || name.length > 60) {
+      setState(() => _error = 'Escribe entre 2 y 60 caracteres.');
+      return;
+    }
+    Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Cambiar nombre'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 60,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(labelText: 'Nombre', errorText: _error),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Guardar')),
+      ],
     );
   }
 }

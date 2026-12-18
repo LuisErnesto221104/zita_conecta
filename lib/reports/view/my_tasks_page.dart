@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
 
 class MyTasksPage extends StatefulWidget {
   const MyTasksPage({
@@ -170,7 +171,9 @@ class _MyTasksPageState extends State<MyTasksPage> {
     return Card(
       child: ExpansionTile(
         title: Text(data['category'] as String),
-        subtitle: Text('${data['folio']}\n$label'),
+        subtitle: Text(
+          '${friendlyFolioFromStored('${data['folio']}')}\n$label',
+        ),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -2,19 +2,21 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:zita_conecta/reports/report_category_catalog.dart';
 import 'dart:async';
 
 class ReportRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  static const categories = [
-    'Baches',
-    'Alumbrado público',
-    'Basura',
-    'Fugas de agua',
-    'Señalización',
-    'Parques y jardines',
-  ];
+  /// Categorías iniciales; el catálogo vigente lo administra el
+  /// administrador (ver [ReportCategoryCatalog]).
+  static const categories = defaultReportCategories;
+
+  /// Estados en los que un reporte ya no cuenta como abierto.
+  static const finishedStatuses = {'closed', 'rejected'};
+
+  /// Distancia máxima para considerar que dos reportes son del mismo lugar.
+  static const duplicateRadiusMeters = 30.0;
 
   Future<String> createReport({
     required String userId,
@@ -382,14 +384,107 @@ class ReportRepository {
     return matches.take(3).toList();
   }
 
+  /// Ids de los reportes del usuario. Usa la caché si no hay conexión.
+  Future<Set<String>> myReportIds(String userId) async {
+    final snapshot = await _firestore
+        .collection('reports')
+        .where('ownerId', isEqualTo: userId)
+        .get();
+    return {for (final document in snapshot.docs) document.id};
+  }
+
+  /// Las incidencias públicas usan el mismo id que el reporte que las originó.
+  Future<bool> isMyReport(String reportId, String userId) async =>
+      (await myReportIds(userId)).contains(reportId);
+
+  /// Busca un reporte abierto del mismo usuario, con la misma categoría y a
+  /// menos de [duplicateRadiusMeters]. Devuelve su id o `null`.
+  Future<String?> findMyOpenDuplicate({
+    required String userId,
+    required String category,
+    required double latitude,
+    required double longitude,
+    String? ignoreReportId,
+  }) async {
+    final snapshot = await _firestore
+        .collection('reports')
+        .where('ownerId', isEqualTo: userId)
+        .where('category', isEqualTo: category)
+        .get();
+
+    for (final document in snapshot.docs) {
+      if (document.id == ignoreReportId) continue;
+      final data = document.data();
+      if (finishedStatuses.contains(data['status'])) continue;
+      final location = data['location'];
+      if (location is! GeoPoint) continue;
+
+      final meters = Geolocator.distanceBetween(
+        latitude,
+        longitude,
+        location.latitude,
+        location.longitude,
+      );
+      if (meters <= duplicateRadiusMeters) return document.id;
+    }
+    return null;
+  }
+
+  /// El ciudadano corrige un reporte rechazado y lo vuelve a enviar a
+  /// revisión. El motivo del rechazo anterior se conserva en el historial.
+  Future<void> resubmitReport({
+    required String reportId,
+    required String category,
+    required String description,
+    required double latitude,
+    required double longitude,
+    Uint8List? newPhoto,
+  }) {
+    final report = _firestore.collection('reports').doc(reportId);
+    final photo = report.collection('evidences').doc('initial');
+
+    return _firestore.runTransaction<void>((transaction) async {
+      final data = (await transaction.get(report)).data();
+      if (data == null || data['status'] != 'rejected') {
+        throw StateError('Solo se pueden corregir reportes rechazados.');
+      }
+
+      transaction.update(report, {
+        'category': category,
+        'description': description.trim(),
+        'location': GeoPoint(latitude, longitude),
+        'status': 'received',
+        'resubmittedAt': FieldValue.serverTimestamp(),
+        'resubmitCount': FieldValue.increment(1),
+        'previousRejections': FieldValue.arrayUnion([
+          {
+            'note': data['reviewNote'] ?? '',
+            'at': data['reviewedAt'] ?? Timestamp.now(),
+          },
+        ]),
+      });
+
+      if (newPhoto != null) {
+        transaction.update(photo, {
+          'photo': Blob(newPhoto),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+  }
+
   Future<bool> confirmAffected({
     required String incidentId,
     required String userId,
-  }) {
+  }) async {
+    if (await isMyReport(incidentId, userId)) {
+      throw const OwnReportException();
+    }
+
     final incident = _firestore.collection('public_incidents').doc(incidentId);
     final confirmation = incident.collection('confirmations').doc(userId);
 
-    return _firestore.runTransaction<bool>((transaction) async {
+    return await _firestore.runTransaction<bool>((transaction) async {
       final existing = await transaction.get(confirmation);
       if (existing.exists) return false;
 
@@ -445,4 +540,12 @@ class ReportRepository {
         .where('ownerId', isEqualTo: userId)
         .snapshots(includeMetadataChanges: true);
   }
+}
+
+/// Se lanza al intentar confirmar «También me afecta» en un reporte propio.
+class OwnReportException implements Exception {
+  const OwnReportException();
+
+  @override
+  String toString() => 'No puedes apoyar tu propio reporte.';
 }

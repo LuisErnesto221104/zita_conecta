@@ -368,6 +368,11 @@ void main() {
     testWidgets('RoleDashboard muestra los módulos correctos para cada rol', (
       tester,
     ) async {
+      // Pantalla alta para que la lista muestre todos los módulos del admin.
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
       final appBloc = MockAppBloc();
       when(() => appBloc.state).thenReturn(AppState(user: testUser));
 

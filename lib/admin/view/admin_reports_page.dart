@@ -6,6 +6,8 @@ import 'package:zita_conecta/admin/admin_repository.dart';
 import 'package:zita_conecta/reports/incident_repository.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/view/incident_staff_page.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
+import 'package:zita_conecta/reports/view/report_location_map.dart';
 
 class AdminReportsPage extends StatefulWidget {
   const AdminReportsPage({super.key, required this.adminId});
@@ -242,20 +244,16 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
             widget.report['category'] as String,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
-          Text(widget.report['folio'] as String),
+          Text(friendlyFolioFromStored(widget.report['folio'] as String)),
           const SizedBox(height: 12),
           Text(widget.report['description'] as String),
           const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.location_on),
-              title: const Text('Ubicación del reporte'),
-              subtitle: Text(
-                '${location.latitude.toStringAsFixed(6)}, '
-                '${location.longitude.toStringAsFixed(6)}',
-              ),
-            ),
+          const Text(
+            'Ubicación del reporte',
+            style: TextStyle(fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 8),
+          ReportLocationMap(location: location),
           const SizedBox(height: 20),
           StreamBuilder<List<Department>>(
             stream: departments,

@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
+import 'package:zita_conecta/reports/view/report_detail_page.dart';
 
 class MyReportsPage extends StatefulWidget {
   const MyReportsPage({super.key, required this.userId});
@@ -161,18 +163,21 @@ class _MyReportsPageState extends State<MyReportsPage> {
                   ),
 
                   title: Text(report['category'] as String),
-                  onTap:
-                      report['status'] == 'resolved' &&
-                          report['repairEvidenceId'] is String
-                      ? () => _reviewResolution(
-                          documents[index].id,
-                          report['repairEvidenceId'] as String,
-                        )
-                      : null,
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => ReportDetailPage(
+                        userId: widget.userId,
+                        reportId: document.id,
+                        onReviewResolution: _reviewResolution,
+                      ),
+                    ),
+                  ),
 
                   subtitle: Text(
-                    '${report['folio']}\n'
+                    '${reportFolio(document.id, report)}\n'
                     '${report['description']}',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
                   ),
 
                   trailing: Text(
@@ -189,6 +194,12 @@ class _MyReportsPageState extends State<MyReportsPage> {
                             'closed' => 'Cerrado',
                             _ => report['status'].toString(),
                           },
+                    style: report['status'] == 'rejected'
+                        ? TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontWeight: FontWeight.w600,
+                          )
+                        : null,
                   ),
                 ),
               );
