@@ -9,7 +9,6 @@ const logger = require("firebase-functions/logger");
 
 initializeApp();
 
-// Envía un aviso push a todos los dispositivos registrados de un usuario.
 async function notifyUser(uid, { title, body, tag }, context) {
   const recordings = await getFirestore()
     .collection("pushTokens")
@@ -62,7 +61,6 @@ exports.notifyReportStatus = onDocumentUpdated(
   },
 );
 
-// Avisa al dueño del reporte cuando el personal deja un comentario.
 exports.notifyReportComment = onDocumentCreated(
   "reports/{reportId}/comments/{commentId}",
   async (event) => {

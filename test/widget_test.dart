@@ -412,14 +412,12 @@ void main() {
         );
       }
 
-      // Ciudadano
       await tester.pumpWidget(buildDashboard(UserRole.citizen));
       expect(find.text('Ciudadano'), findsOneWidget);
       expect(find.text('Nuevo reporte'), findsOneWidget);
       expect(find.text('Mis reportes'), findsOneWidget);
       expect(find.text('Mapa de incidencias'), findsOneWidget);
 
-      // Administrador
       await tester.pumpWidget(buildDashboard(UserRole.admin));
       expect(find.text('Administrador'), findsOneWidget);
       expect(find.text('Validar reportes'), findsOneWidget);
@@ -427,7 +425,6 @@ void main() {
       expect(find.text('Catálogo de categorías'), findsOneWidget);
       expect(find.text('Estadísticas'), findsOneWidget);
 
-      // Responsable de departamento
       await tester.pumpWidget(
         buildDashboard(UserRole.departmentHead, departmentId: 'obras-publicas'),
       );
@@ -436,7 +433,6 @@ void main() {
       expect(find.text('Asignar personal'), findsOneWidget);
       expect(find.text('Verificar reparaciones'), findsOneWidget);
 
-      // Personal municipal
       await tester.pumpWidget(
         buildDashboard(
           UserRole.municipalWorker,

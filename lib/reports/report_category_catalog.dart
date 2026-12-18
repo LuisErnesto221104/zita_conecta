@@ -1,7 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Categorías con las que arranca el catálogo antes de que el administrador
-/// configure las suyas.
 const defaultReportCategories = [
   'Baches',
   'Alumbrado público',
@@ -11,92 +9,58 @@ const defaultReportCategories = [
   'Parques y jardines',
 ];
 
-class ReportCategory {
-  const ReportCategory({
-    required this.id,
-    required this.name,
-    required this.active,
-  });
-
-  final String id;
-  final String name;
-  final bool active;
+List<String> parseCategoryNames(Map<String, dynamic>? data) {
+  final names = data?['names'];
+  if (names is! List) return defaultReportCategories;
+  final parsed = [
+    for (final name in names)
+      if (name is String && name.trim().isNotEmpty) name.trim(),
+  ];
+  return parsed.isEmpty ? defaultReportCategories : parsed;
 }
 
-/// Catálogo de categorías de reporte guardado en Firestore.
-///
-/// Solo el administrador puede escribirlo (ver firestore.rules). Mientras la
-/// colección esté vacía se usan [defaultReportCategories].
+String? validateCategoryName(
+  String name,
+  List<String> current, {
+  String? editing,
+}) {
+  final trimmed = name.trim();
+  if (trimmed.length < 2) return 'Escribe al menos 2 caracteres.';
+  if (trimmed.length > 40) return 'Usa máximo 40 caracteres.';
+  final duplicated = current.any(
+    (other) => other != editing && other.toLowerCase() == trimmed.toLowerCase(),
+  );
+  return duplicated ? 'Ya existe una categoría con ese nombre.' : null;
+}
+
 class ReportCategoryCatalog {
   ReportCategoryCatalog({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _document = (firestore ?? FirebaseFirestore.instance)
+          .collection('report_settings')
+          .doc('categories');
 
-  final FirebaseFirestore _firestore;
+  final DocumentReference<Map<String, dynamic>> _document;
 
-  CollectionReference<Map<String, dynamic>> get _collection =>
-      _firestore.collection('report_categories');
+  Stream<List<String>> watchNames() => _document.snapshots().map(
+    (snapshot) => parseCategoryNames(snapshot.data()),
+  );
 
-  static List<ReportCategory> parse(
-    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
-  ) {
-    final categories = <ReportCategory>[];
-    for (final document in documents) {
-      final data = document.data();
-      final name = data['name'];
-      if (name is! String || name.trim().isEmpty) continue;
-      categories.add(
-        ReportCategory(
-          id: document.id,
-          name: name.trim(),
-          active: data['active'] != false,
-        ),
-      );
-    }
-    categories.sort(
-      (first, second) =>
-          first.name.toLowerCase().compareTo(second.name.toLowerCase()),
-    );
-    return categories;
-  }
-
-  /// Todas las categorías, incluidas las desactivadas (vista del admin).
-  Stream<List<ReportCategory>> watchAll() =>
-      _collection.snapshots().map((snapshot) => parse(snapshot.docs));
-
-  /// Nombres de las categorías activas, para los formularios y filtros.
-  Stream<List<String>> watchActiveNames() => watchAll().map((categories) {
-    if (categories.isEmpty) return defaultReportCategories;
-    return [
-      for (final category in categories)
-        if (category.active) category.name,
-    ];
-  });
-
-  Future<void> add(String name) => _collection.add({
-    'name': name.trim(),
-    'active': true,
+  Future<void> _save(List<String> names) => _document.set({
+    'names': names,
     'updatedAt': FieldValue.serverTimestamp(),
   });
 
-  Future<void> rename(String id, String name) => _collection.doc(id).update({
-    'name': name.trim(),
-    'updatedAt': FieldValue.serverTimestamp(),
-  });
+  Future<void> add(List<String> current, String name) =>
+      _save([...current, name.trim()]);
 
-  Future<void> setActive(String id, {required bool active}) => _collection
-      .doc(id)
-      .update({'active': active, 'updatedAt': FieldValue.serverTimestamp()});
+  Future<void> rename(List<String> current, String from, String to) =>
+      _save([for (final name in current) name == from ? to.trim() : name]);
 
-  /// Copia las categorías iniciales a Firestore para poder editarlas.
-  Future<void> seedDefaults() {
-    final batch = _firestore.batch();
-    for (final name in defaultReportCategories) {
-      batch.set(_collection.doc(), {
-        'name': name,
-        'active': true,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+  Future<void> delete(List<String> current, String name) {
+    final remaining = [...current]..remove(name);
+    if (remaining.isEmpty) {
+      throw StateError('Debe quedar al menos una categoría.');
     }
-    return batch.commit();
+    return _save(remaining);
   }
 }

@@ -5,12 +5,9 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 
-/// `true` si alguna de las conexiones reportadas permite salir a internet.
 bool hasNetwork(List<ConnectivityResult> results) =>
     results.any((result) => result != ConnectivityResult.none);
 
-/// Texto del aviso según la conexión y los reportes que faltan por enviar.
-/// Devuelve `null` cuando no hay nada que avisar.
 String? offlineBannerText({required bool online, required int pending}) {
   final reports = pending == 1 ? '1 reporte' : '$pending reportes';
   if (!online) {
@@ -27,14 +24,9 @@ String? offlineBannerText({required bool online, required int pending}) {
   return null;
 }
 
-/// Aviso de conexión para la pantalla principal.
-///
-/// Muestra cuando no hay internet, cuántos reportes del ciudadano siguen
-/// guardados solo en el teléfono y avisa cuando terminan de enviarse.
 class OfflineStatusBanner extends StatefulWidget {
   const OfflineStatusBanner({super.key, this.citizenId, this.connectivity});
 
-  /// Si se indica, cuenta los reportes pendientes de este ciudadano.
   final String? citizenId;
   final Connectivity? connectivity;
 

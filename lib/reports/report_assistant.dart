@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
 
-/// Lo que el asistente con IA propone a partir de la foto.
 class ReportSuggestion {
   const ReportSuggestion({
     required this.valid,
@@ -27,24 +26,17 @@ class ReportSuggestion {
     );
   }
 
-  /// `false` si la foto no muestra un problema urbano o es inapropiada.
   final bool valid;
 
-  /// Motivo del rechazo, para mostrarlo al ciudadano.
   final String reason;
 
   final String? category;
 
-  /// `low`, `medium`, `high` o `urgent`. Solo orienta al municipio.
   final String? priority;
 
   final String description;
 }
 
-/// Llama a la Cloud Function `suggestReport`.
-///
-/// La llave del modelo vive en el servidor. Si no hay conexión o el servicio
-/// falla, [suggest] devuelve `null` y el ciudadano llena el reporte a mano.
 class ReportAssistant {
   ReportAssistant({FirebaseFunctions? functions})
     : _functions = functions ?? FirebaseFunctions.instance;

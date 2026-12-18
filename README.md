@@ -13,17 +13,21 @@ parques) y dé seguimiento a cada folio hasta que el municipio lo resuelve.
   integrada en `assets/fonts/` (funciona también sin internet) y paleta cálida en
   terracota (`#C2410C`), carbón espresso (`#1C1917`) y crema piedra (`#FAF8F5`).
 - **Reportes con evidencia:** foto, descripción, categoría y ubicación (GPS o
-  punto en el mapa). Cada reporte recibe un folio `REP-…`.
+  punto en el mapa). Cada reporte recibe un folio legible `ZC-AAMMDD-XXXXXX`.
 - **Asistente con IA:** al tomar la foto, una Cloud Function sugiere la
   categoría, la prioridad y un borrador de descripción. También rechaza fotos
   que no muestran un problema urbano o que son inapropiadas.
 - **Escudo de privacidad:** en Android e iOS se difuminan automáticamente
   rostros y placas antes de guardar la foto, y el ciudadano puede difuminar
   otras zonas a mano.
-- **Detección de duplicados:** antes de enviar, la app muestra incidencias
-  cercanas de la misma categoría y permite indicar «También me afecta».
-- **Seguimiento por estatus**, con catálogos de categorías y estatus que
-  configura el administrador, minimapa de ubicación y botón «Cómo llegar».
+- **Detección de duplicados:** un usuario no puede enviar dos veces el mismo
+  problema (misma categoría a menos de 30 m mientras siga abierto). Antes de
+  enviar, la app muestra incidencias cercanas de otros vecinos y permite indicar
+  «También me afecta»; nadie puede apoyar su propio reporte.
+- **Mis reportes:** detalle con foto, minimapa, historial de cada etapa, motivo
+  del rechazo y opción de corregir y reenviar (hasta 3 veces).
+- **Seguimiento por estatus**, con catálogos de categorías (crear, editar y
+  eliminar) y estatus que configura el administrador, minimapa de ubicación y botón «Cómo llegar».
 - **Comentarios en tiempo real** por reporte, con autor, rol, contador de no
   leídos y aviso push al dueño del reporte.
 - **Reportes sin conexión:** se guardan en el teléfono y se envían al
@@ -73,17 +77,12 @@ El escudo de privacidad usa Google ML Kit. En iOS, ML Kit requiere
 
 ## Estado actual y despliegue en Firebase (`zitaconecta`)
 
-Todo el código de las ramas (`main` y `feature/mejoras-rubrica`), el rediseño
-minimalista, la configuración Web y las pruebas ya están **unificados y
-verificados en `main`**.
+Las reglas de seguridad de Firestore **ya están publicadas** en el proyecto
+`zitaconecta` y coinciden con [`firestore.rules`](firestore.rules), salvo un
+bloque adicional que falta publicar: las marcas de lectura de comentarios
+(`users/{uid}/commentReads`), que usa el contador de comentarios no leídos.
 
-> **Único paso pendiente en Firebase:** publicar las nuevas reglas de seguridad
-> [`firestore.rules`](firestore.rules) en el proyecto `zitaconecta` para habilitar
-> en el servidor la edición de nombre en perfil, la colección `report_categories`
-> y las marcas de lectura `commentReads` (y opcionalmente desplegar
-> `functions/` cuando se configure `ANTHROPIC_API_KEY`).
-
-### 1. Publicar las nuevas reglas de Firestore (pendiente)
+### 1. Publicar las reglas de Firestore
 
 Con una cuenta con rol **Editor** o **Propietario** en el proyecto `zitaconecta`:
 
@@ -91,9 +90,8 @@ Con una cuenta con rol **Editor** o **Propietario** en el proyecto `zitaconecta`
 npx -y firebase-tools@latest deploy --only firestore:rules --project zitaconecta
 ```
 
-*(También se puede pegar el contenido de `firestore.rules` directamente en la
-pestaña **Firestore Database → Reglas** de la consola de Firebase y pulsar
-**Publicar**).*
+Antes de publicar, revisa en la consola que nadie haya cambiado las reglas a
+mano, porque este comando las reemplaza por el contenido de `firestore.rules`.
 
 ### 2. Cloud Functions (opcional, requiere plan Blaze y llave de IA)
 
@@ -106,7 +104,7 @@ npx -y firebase-tools@latest deploy --only functions --project zitaconecta
 
 ## Pruebas
 
-El proyecto cuenta con **38 pruebas automáticas** (unitarias, de BLoC/Cubit y de
+El proyecto cuenta con **47 pruebas automáticas** (unitarias, de BLoC/Cubit y de
 widgets) además de verificación estática sin errores ni avisos:
 
 ```bash

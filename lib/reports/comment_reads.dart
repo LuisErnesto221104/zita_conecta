@@ -1,8 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Cuenta los comentarios que una persona todavía no lee.
-///
-/// Cuenta solo los comentarios de otras personas y posteriores a [seenAt].
 int countUnreadComments({
   required Iterable<Map<String, dynamic>> comments,
   required String viewerId,
@@ -18,7 +15,6 @@ int countUnreadComments({
   return unread;
 }
 
-/// Marca de lectura de comentarios: users/{uid}/commentReads/{reportId}.
 class CommentReads {
   CommentReads({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;

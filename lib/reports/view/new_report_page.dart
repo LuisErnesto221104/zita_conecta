@@ -11,15 +11,25 @@ import 'package:zita_conecta/reports/incident_repository.dart';
 import 'package:zita_conecta/reports/privacy/privacy_review_page.dart';
 import 'package:zita_conecta/reports/report_assistant.dart';
 import 'package:zita_conecta/reports/report_category_catalog.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/view/offline_status_banner.dart';
 import 'package:zita_conecta/reports/view/report_location_picker_page.dart';
 
 class NewReportPage extends StatefulWidget {
-  const NewReportPage({super.key, required this.userId, this.assistant});
+  const NewReportPage({
+    super.key,
+    required this.userId,
+    this.assistant,
+    this.editReportId,
+    this.initialReport,
+  });
 
   final String userId;
   final ReportAssistant? assistant;
+
+  final String? editReportId;
+  final Map<String, dynamic>? initialReport;
 
   @override
   State<NewReportPage> createState() => _NewReportPageState();
@@ -31,11 +41,12 @@ class _NewReportPageState extends State<NewReportPage> {
   final _repository = ReportRepository();
   final _picker = ImagePicker();
   final _description = TextEditingController();
-  late final _categories = ReportCategoryCatalog().watchActiveNames();
+  late final _categories = ReportCategoryCatalog().watchNames();
   late final _assistant = widget.assistant ?? ReportAssistant();
 
   String? _category;
   Uint8List? _photo;
+  Uint8List? _currentPhoto;
   LatLng? _location;
   bool _selectedOnMap = false;
   bool _locating = false;
@@ -43,7 +54,6 @@ class _NewReportPageState extends State<NewReportPage> {
   bool _pickingPhoto = false;
   bool _saving = false;
 
-  // Asistente con IA.
   bool _analyzing = false;
   int _analysisId = 0;
   ReportSuggestion? _suggestion;
@@ -51,6 +61,28 @@ class _NewReportPageState extends State<NewReportPage> {
   bool _aiFlagged = false;
 
   bool get _busy => _locating || _choosingLocation || _pickingPhoto || _saving;
+  bool get _editing => widget.editReportId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final report = widget.initialReport;
+    if (report == null) return;
+
+    _category = report['category'] as String?;
+    _description.text = (report['description'] as String?) ?? '';
+    final location = report['location'];
+    if (location is GeoPoint) {
+      _location = LatLng(location.latitude, location.longitude);
+      _selectedOnMap = true;
+    }
+    final reportId = widget.editReportId;
+    if (reportId != null) {
+      _repository.getInitialPhoto(reportId).then((bytes) {
+        if (mounted) setState(() => _currentPhoto = bytes);
+      }, onError: (_) {});
+    }
+  }
 
   @override
   void dispose() {
@@ -84,7 +116,6 @@ class _NewReportPageState extends State<NewReportPage> {
         return;
       }
 
-      // Escudo de privacidad: difumina rostros y placas antes de usar la foto.
       final protected = await PrivacyReviewPage.open(context, bytes);
       if (protected == null || !mounted) return;
 
@@ -113,7 +144,7 @@ class _NewReportPageState extends State<NewReportPage> {
 
   Future<List<String>> _currentCategories() async {
     try {
-      return await ReportCategoryCatalog().watchActiveNames().first.timeout(
+      return await ReportCategoryCatalog().watchNames().first.timeout(
         const Duration(seconds: 3),
       );
     } catch (_) {
@@ -121,8 +152,6 @@ class _NewReportPageState extends State<NewReportPage> {
     }
   }
 
-  /// Pide al asistente con IA una sugerencia para la foto. Sin conexión o si
-  /// el servicio falla, el ciudadano llena el reporte a mano.
   Future<void> _analyzePhoto(Uint8List bytes) async {
     final id = ++_analysisId;
     setState(() => _analyzing = true);
@@ -252,6 +281,11 @@ class _NewReportPageState extends State<NewReportPage> {
     if (!mounted) return false;
     if (matches.isEmpty) return true;
 
+    final mine = await _repository.myReportIds(widget.userId);
+    matches.removeWhere((match) => mine.contains(match.id));
+    if (!mounted) return false;
+    if (matches.isEmpty) return true;
+
     final selected = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -327,7 +361,7 @@ class _NewReportPageState extends State<NewReportPage> {
       _showMessage('Escribe una descripción de al menos 10 caracteres.');
       return;
     }
-    if (photo == null) {
+    if (photo == null && !_editing) {
       _showMessage('Agrega una fotografía.');
       return;
     }
@@ -345,6 +379,13 @@ class _NewReportPageState extends State<NewReportPage> {
     setState(() => _saving = true);
 
     try {
+      if (await _isDuplicate(category, location) || !mounted) return;
+
+      if (_editing) {
+        await _resubmit(category, description, location, photo);
+        return;
+      }
+
       final shouldCreate = await _shouldCreateReport(category, location);
       if (!shouldCreate || !mounted) return;
 
@@ -355,7 +396,7 @@ class _NewReportPageState extends State<NewReportPage> {
         description: description,
         latitude: location.latitude,
         longitude: location.longitude,
-        image: photo,
+        image: photo!,
         suggestedPriority: suggestion?.valid == true
             ? suggestion?.priority
             : null,
@@ -385,7 +426,7 @@ class _NewReportPageState extends State<NewReportPage> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Reporte guardado'),
           content: Text(
-            'Tu folio es:\n$folio\n\n'
+            'Tu folio es:\n${friendlyFolioFromStored(folio)}\n\n'
             '${online ? 'Consulta Mis reportes para ver si está pendiente o recibido.' : 'Estás sin conexión: el reporte quedó guardado en el teléfono y se enviará solo al recuperar la señal. No necesitas volver a crearlo.'}',
           ),
           actions: [
@@ -408,14 +449,75 @@ class _NewReportPageState extends State<NewReportPage> {
     }
   }
 
+  Future<bool> _isDuplicate(String category, LatLng location) async {
+    final String? duplicateId;
+    try {
+      duplicateId = await _repository
+          .findMyOpenDuplicate(
+            userId: widget.userId,
+            category: category,
+            latitude: location.latitude,
+            longitude: location.longitude,
+            ignoreReportId: widget.editReportId,
+          )
+          .timeout(const Duration(seconds: 4));
+    } on TimeoutException {
+      return false;
+    } on FirebaseException {
+      return false;
+    }
+    if (duplicateId == null || !mounted) return false;
+    final folio = friendlyFolio(duplicateId);
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ya reportaste este problema'),
+        content: Text(
+          'Tienes un reporte abierto de «$category» en este mismo lugar '
+          '(folio $folio).\n\n'
+          'Puedes seguir su avance en Mis reportes.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
+    return true;
+  }
+
+  Future<void> _resubmit(
+    String category,
+    String description,
+    LatLng location,
+    Uint8List? photo,
+  ) async {
+    await _repository.resubmitReport(
+      reportId: widget.editReportId!,
+      category: category,
+      description: description,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      newPhoto: photo,
+    );
+    if (!mounted) return;
+    _showMessage('Reporte corregido y enviado de nuevo a revisión.');
+    Navigator.pop(context, true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final photo = _photo;
+    final photo = _photo ?? _currentPhoto;
     final location = _location;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo reporte')),
+      appBar: AppBar(
+        title: Text(_editing ? 'Corregir reporte' : 'Nuevo reporte'),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
@@ -566,7 +668,13 @@ class _NewReportPageState extends State<NewReportPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _saveReport,
                 icon: const Icon(Icons.send_outlined),
-                label: Text(_saving ? 'Guardando…' : 'Enviar reporte'),
+                label: Text(
+                  _saving
+                      ? 'Guardando…'
+                      : _editing
+                      ? 'Corregir y reenviar'
+                      : 'Enviar reporte',
+                ),
               ),
               if (_saving) ...[
                 const SizedBox(height: 10),

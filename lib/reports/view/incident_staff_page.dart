@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/incident_repository.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/view/report_comments_page.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
 
 class PublishedIncidentsPage extends StatefulWidget {
   const PublishedIncidentsPage({super.key});
@@ -41,7 +42,7 @@ class _PublishedIncidentsPageState extends State<PublishedIncidentsPage> {
             return Card(
               child: ListTile(
                 title: Text(category),
-                subtitle: Text('REP-${report.id}'),
+                subtitle: Text(reportFolio(report.id, report.data())),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute(
@@ -165,7 +166,7 @@ class _IncidentStaffPageState extends State<IncidentStaffPage> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('REP-${widget.incidentId}'),
+            Text(friendlyFolio(widget.incidentId)),
             const SizedBox(height: 12),
             if (profile != null) ...[
               Text(profile['summary'] as String),

@@ -269,7 +269,6 @@ class _StatTile extends StatelessWidget {
   }
 }
 
-/// Gráfica de barras horizontales, ordenada de mayor a menor.
 class _BarChartCard extends StatelessWidget {
   const _BarChartCard({required this.title, required this.counts});
 

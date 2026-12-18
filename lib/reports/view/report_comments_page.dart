@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/comment_reads.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
 
 class MyReportCommentsPage extends StatefulWidget {
   const MyReportCommentsPage({super.key, required this.userId});
@@ -50,7 +51,7 @@ class _MyReportCommentsPageState extends State<MyReportCommentsPage> {
                     title: Text(
                       report.data()['category'] as String? ?? 'Reporte',
                     ),
-                    subtitle: Text('REP-${report.id}'),
+                    subtitle: Text(reportFolio(report.id, report.data())),
                     trailing: readsSnapshot.hasData
                         ? _UnreadBadge(
                             key: ValueKey(report.id),
@@ -145,7 +146,6 @@ class _ReportCommentsPageState extends State<ReportCommentsPage> {
   bool _sending = false;
   Timestamp? _markedSeen;
 
-  /// Guarda que ya se leyeron los comentarios hasta el más reciente.
   void _markSeen(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
     final userId = FirebaseAuth.instance.currentUser?.uid;
     if (userId == null || docs.isEmpty) return;
@@ -235,7 +235,7 @@ class _ReportCommentsPageState extends State<ReportCommentsPage> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Text('REP-${widget.reportId}'),
+                child: Text(friendlyFolio(widget.reportId)),
               ),
               Expanded(
                 child: documents.isEmpty

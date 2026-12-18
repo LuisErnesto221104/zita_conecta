@@ -201,16 +201,16 @@ class RoleDashboard extends StatelessWidget {
           page: AdminPage(currentUserId: userId, initialTab: 0),
         ),
         (
-          title: 'Catálogo de categorías',
-          detail: 'Agrega, renombra o desactiva categorías de reporte',
-          icon: Icons.category_outlined,
-          page: const AdminReportCategoriesPage(),
-        ),
-        (
           title: 'Catálogo de estatus',
           detail: 'Configura los nombres de los estados del reporte',
           icon: Icons.rule_outlined,
           page: const AdminReportStatusesPage(),
+        ),
+        (
+          title: 'Catálogo de categorías',
+          detail: 'Crea, edita y elimina las categorías de reporte',
+          icon: Icons.category_outlined,
+          page: const AdminReportCategoriesPage(),
         ),
         (
           title: 'Estadísticas',

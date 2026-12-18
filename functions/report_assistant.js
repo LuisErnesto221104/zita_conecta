@@ -3,8 +3,6 @@ const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const { Anthropic } = require("@anthropic-ai/sdk");
 
-// La llave vive solo en el servidor:
-//   firebase functions:secrets:set ANTHROPIC_API_KEY
 const anthropicApiKey = defineSecret("ANTHROPIC_API_KEY");
 
 const MODEL = "claude-opus-5-5";
@@ -87,12 +85,6 @@ function outputSchema(categories) {
   };
 }
 
-/**
- * Sugiere categoría, prioridad y descripción a partir de la foto del reporte.
- *
- * Entrada: { image: base64, categories: string[] }
- * Salida:  { valid, reason, category, priority, description }
- */
 exports.suggestReport = onCall(
   {
     secrets: [anthropicApiKey],
@@ -175,7 +167,6 @@ exports.suggestReport = onCall(
     }
 
     if (response.stop_reason === "refusal") {
-      // El modelo declinó analizar la foto: se trata como foto no válida.
       return {
         valid: false,
         reason: "La foto no se puede usar para un reporte.",

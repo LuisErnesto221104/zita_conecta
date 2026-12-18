@@ -34,6 +34,9 @@ class _IncidentDetailPageState extends State<IncidentDetailPage> {
   );
   late final _departments = AdminRepository().watchDepartments();
   late final _statusLabels = ReportStatusCatalog().watchLabels();
+  late final Future<bool> _isMine = ReportRepository()
+      .isMyReport(widget.incidentId, _userId)
+      .catchError((Object _) => false);
   bool _saving = false;
 
   Future<void> _confirm() async {
@@ -47,6 +50,8 @@ class _IncidentDetailPageState extends State<IncidentDetailPage> {
       );
       if (!mounted) return;
       _message(added ? 'Apoyo registrado.' : 'Ya confirmaste esta incidencia.');
+    } on OwnReportException catch (error) {
+      if (mounted) _message(error.toString());
     } catch (_) {
       if (mounted) _message('No se pudo registrar el apoyo.');
     } finally {
@@ -179,7 +184,20 @@ class _IncidentDetailPageState extends State<IncidentDetailPage> {
                         style: theme.textTheme.titleMedium,
                       ),
                       const SizedBox(height: 10),
-                      StreamBuilder(
+                      FutureBuilder<bool>(
+                        future: _isMine,
+                        builder: (context, mine) => mine.data == true
+                            ? const Card(
+                                child: ListTile(
+                                  leading: Icon(Icons.person_pin_circle),
+                                  title: Text('Este es tu reporte'),
+                                  subtitle: Text(
+                                    'Los apoyos son para otros vecinos '
+                                    'afectados por el mismo problema.',
+                                  ),
+                                ),
+                              )
+                            : StreamBuilder(
                         stream: _confirmation,
                         builder: (context, support) {
                           final confirmed = support.data?.exists == true;
@@ -203,6 +221,7 @@ class _IncidentDetailPageState extends State<IncidentDetailPage> {
                             ),
                           );
                         },
+                      ),
                       ),
                       if (open && profile != null) ...[
                         const SizedBox(height: 8),

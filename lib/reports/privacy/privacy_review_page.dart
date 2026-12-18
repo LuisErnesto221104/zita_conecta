@@ -4,10 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/privacy/photo_privacy_service.dart';
 
-/// Muestra la foto con las zonas que se van a difuminar. El ciudadano puede
-/// tocar la foto para tapar otra zona o tocar una zona para quitarla.
-///
-/// Devuelve la foto ya protegida, o `null` si se cancela.
 class PrivacyReviewPage extends StatefulWidget {
   const PrivacyReviewPage({
     super.key,

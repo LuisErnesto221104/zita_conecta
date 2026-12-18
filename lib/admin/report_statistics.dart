@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:zita_conecta/reports/incident_repository.dart';
 import 'package:zita_conecta/reports/report_status_catalog.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
 
-/// Estatus que cuentan como reporte terminado.
 const finishedStatuses = {'closed', 'rejected'};
 
 DateTime? reportDate(Map<String, dynamic> report) {
@@ -10,7 +10,6 @@ DateTime? reportDate(Map<String, dynamic> report) {
   return created is Timestamp ? created.toDate() : null;
 }
 
-/// Reportes creados dentro del rango (fechas inclusivas, por día).
 List<Map<String, dynamic>> filterByDate(
   Iterable<Map<String, dynamic>> reports, {
   DateTime? from,
@@ -44,7 +43,6 @@ Map<String, int> countBy(
   return counts;
 }
 
-/// Días promedio entre la creación y el cierre confirmado por el ciudadano.
 double? averageDaysToClose(Iterable<Map<String, dynamic>> reports) {
   var total = 0.0;
   var count = 0;
@@ -74,9 +72,6 @@ String _date(DateTime? date) {
       '${two(date.hour)}:${two(date.minute)}';
 }
 
-/// CSV de los reportes para abrir en Excel u hojas de cálculo.
-///
-/// No incluye datos personales del ciudadano.
 String reportsToCsv(
   Iterable<({String id, Map<String, dynamic> data})> reports, {
   Map<String, String> departments = const {},
@@ -100,7 +95,7 @@ String reportsToCsv(
     final location = data['location'];
     final departmentId = data['departmentId'];
     rows.add([
-      data['folio'] ?? 'REP-${report.id}',
+      reportFolio(report.id, data),
       _date(reportDate(data)),
       data['category'],
       reportStatusLabel(data['status'], statusLabels),
@@ -113,6 +108,5 @@ String reportsToCsv(
     ]);
   }
 
-  // BOM para que Excel reconozca los acentos.
   return '﻿${rows.map((row) => row.map(_csvCell).join(',')).join('\r\n')}\r\n';
 }

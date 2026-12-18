@@ -12,7 +12,6 @@ enum PrivacyRegionKind { face, plate, manual }
 class PrivacyRegion {
   const PrivacyRegion(this.rect, this.kind);
 
-  /// Zona en píxeles de la imagen normalizada.
   final Rect rect;
   final PrivacyRegionKind kind;
 }
@@ -26,20 +25,14 @@ class PrivacyAnalysis {
     required this.automatic,
   });
 
-  /// Foto con la orientación ya aplicada; las zonas usan sus coordenadas.
   final Uint8List image;
   final int width;
   final int height;
   final List<PrivacyRegion> regions;
 
-  /// `true` si se ejecutó la detección automática (Android e iOS).
   final bool automatic;
 }
 
-/// ¿El texto reconocido parece una placa vehicular?
-///
-/// Las placas mexicanas tienen de 5 a 8 caracteres entre letras y números,
-/// por ejemplo `ABC-123-D` o `ABC1234`.
 @visibleForTesting
 bool looksLikePlate(String text) {
   final compact = text.toUpperCase().replaceAll(RegExp(r'[\s\-·.]'), '');
@@ -50,8 +43,6 @@ bool looksLikePlate(String text) {
   return letters >= 1 && digits >= 2;
 }
 
-/// Agranda una zona para cubrir bien el rostro o la placa y la recorta a la
-/// imagen.
 Rect expandRegion(Rect rect, int width, int height, {double factor = 0.25}) {
   final dx = rect.width * factor;
   final dy = rect.height * factor;
@@ -63,8 +54,6 @@ Rect expandRegion(Rect rect, int width, int height, {double factor = 0.25}) {
   );
 }
 
-/// Detecta rostros y placas en el teléfono, sin internet, y los difumina
-/// antes de que la foto salga del dispositivo.
 class PhotoPrivacyService {
   const PhotoPrivacyService();
 
@@ -141,7 +130,6 @@ class PhotoPrivacyService {
     );
   }
 
-  /// Difumina las zonas indicadas y devuelve la foto en JPEG.
   Future<Uint8List> apply(Uint8List image, List<Rect> regions) {
     if (regions.isEmpty) return SynchronousFuture(image);
     return compute(_blur, (
@@ -192,7 +180,6 @@ Uint8List _blur(_BlurRequest request) {
     final h = math.min(region.h, image.height - y);
     if (w < 2 || h < 2) continue;
 
-    // Pixelado fuerte más desenfoque: no se puede revertir.
     final patch = img.copyCrop(image, x: x, y: y, width: w, height: h);
     img.pixelate(patch, size: math.max(6, math.max(w, h) ~/ 8));
     img.gaussianBlur(patch, radius: math.max(4, math.min(w, h) ~/ 10));

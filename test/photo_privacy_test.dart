@@ -74,7 +74,6 @@ void main() {
 
       expect(result.width, 120);
       expect(result.height, 80);
-      // Dentro de la zona las rayas desaparecen; fuera se conservan.
       expect(contrast(result, 20, 30, 10), lessThan(120));
       expect(contrast(result, 90, 30, 10), greaterThan(150));
     });

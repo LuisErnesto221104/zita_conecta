@@ -1,243 +1,715 @@
 rules_version = '2';
 
-// Reglas de seguridad de ZitaConecta.
-//
-// Roles (users/{uid}.role): citizen, admin, departmentHead, municipalWorker.
-// El rol se valida en el servidor para que no dependa solo de la app.
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ---------- Funciones auxiliares ----------
 
     function signedIn() {
       return request.auth != null;
     }
 
-    function uid() {
-      return request.auth.uid;
-    }
-
-    function profile() {
-      return get(/databases/$(database)/documents/users/$(uid())).data;
-    }
-
-    function hasProfile() {
-      return signedIn() &&
-        exists(/databases/$(database)/documents/users/$(uid()));
-    }
-
-    function role() {
-      return profile().role;
+    function currentUser() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      ).data;
     }
 
     function isAdmin() {
-      return hasProfile() && role() == 'admin';
+      return signedIn() && currentUser().role == 'admin';
     }
 
-    function isHead() {
-      return hasProfile() && role() == 'departmentHead';
+    function headsDepartment(departmentId) {
+      return signedIn()
+        && departmentId is string
+        && currentUser().role == 'departmentHead'
+        && currentUser().departmentId == departmentId;
     }
 
-    function isWorker() {
-      return hasProfile() && role() == 'municipalWorker';
+    function isWorkerInDepartment(userId, departmentId) {
+      let worker = get(
+        /databases/$(database)/documents/users/$(userId)
+      ).data;
+
+      return worker.role == 'municipalWorker'
+        && worker.departmentId == departmentId;
     }
 
-    function myDepartment() {
-      return profile().departmentId;
+    function validCategory(category) {
+      let catalog = /databases/$(database)/documents/report_settings/categories;
+      return exists(catalog)
+        ? category in get(catalog).data.names
+        : category in [
+            'Baches', 'Alumbrado público', 'Basura',
+            'Fugas de agua', 'Señalización', 'Parques y jardines'
+          ];
     }
 
-    // Personal (responsable o trabajador) del departamento indicado.
-    function isStaffOf(departmentId) {
-      return (isHead() || isWorker()) &&
-        departmentId != null &&
-        myDepartment() == departmentId;
-    }
+    function validAssignment() {
+      let role = request.resource.data.role;
+      let departmentId = request.resource.data.departmentId;
 
-    function changedOnly(fields) {
-      return request.resource.data.diff(resource.data)
-        .affectedKeys().hasOnly(fields);
-    }
-
-    function reportData(reportId) {
-      return get(/databases/$(database)/documents/reports/$(reportId)).data;
-    }
-
-    function canReadReport(report) {
-      return signedIn() && (
-        report.ownerId == uid() ||
-        isAdmin() ||
-        isStaffOf(report.departmentId)
+      return (
+        role in ['citizen', 'admin']
+        && departmentId == null
+      ) || (
+        role in ['departmentHead', 'municipalWorker']
+        && departmentId is string
+        && exists(
+          /databases/$(database)/documents/departments/$(departmentId)
+        )
       );
     }
-
-    // ---------- Usuarios ----------
 
     match /users/{userId} {
-      allow read: if signedIn() && (
-        userId == uid() ||
-        isAdmin() ||
-        (isHead() && resource.data.departmentId == myDepartment())
+      allow get: if signedIn()
+        && (request.auth.uid == userId || isAdmin());
+
+      allow list: if isAdmin() || (
+        resource.data.role == 'municipalWorker'
+        && headsDepartment(resource.data.departmentId)
       );
 
-      // El primer acceso crea un perfil de ciudadano; nadie se asigna un rol.
-      allow create: if signedIn() &&
-        userId == uid() &&
-        request.resource.data.role == 'citizen' &&
-        request.resource.data.departmentId == null;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll([
+          'uid', 'email', 'name', 'role', 'departmentId', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'name', 'role', 'departmentId', 'createdAt'
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.role == 'citizen'
+        && request.resource.data.departmentId == null
+        && request.resource.data.createdAt == request.time;
 
-      // El admin asigna rol y departamento; cada persona edita su nombre.
-      allow update: if isAdmin() ||
-        (signedIn() && userId == uid() && changedOnly(['name']) &&
-          request.resource.data.name is string &&
-          request.resource.data.name.size() <= 100);
+      allow update: if isAdmin()
+        && request.auth.uid != userId
+        && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['role', 'departmentId'])
+        && validAssignment();
 
-      match /notificationReads/{reportId} {
-        allow read, write: if signedIn() && userId == uid();
-      }
-
-      match /commentReads/{reportId} {
-        allow read, write: if signedIn() && userId == uid();
-      }
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 60;
     }
 
-    // ---------- Catálogos configurables (solo admin escribe) ----------
+    match /pushTokens/{deviceId} {
+  allow create, update: if signedIn()
+    && currentUser().role == 'citizen'
+    && request.resource.data.keys().hasOnly([
+      'uid', 'token', 'updatedAt'
+    ])
+    && request.resource.data.uid == request.auth.uid
+    && request.resource.data.token is string
+    && request.resource.data.token.size() > 0
+    && request.resource.data.token.size() <= 1000
+    && request.resource.data.updatedAt == request.time;
+
+  allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+}
+
+    match /users/{userId}/commentReads/{reportId} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/notificationReads/{reportId} {
+  function ownsInbox() {
+    return signedIn() && request.auth.uid == userId;
+  }
+
+  function validReadReceipt() {
+    return ownsInbox()
+      && get(
+        /databases/$(database)/documents/reports/$(reportId)
+      ).data.ownerId == userId
+      && request.resource.data.keys().hasOnly(['seenAt'])
+      && request.resource.data.seenAt is timestamp
+      && request.resource.data.seenAt <= request.time;
+  }
+
+  allow read: if ownsInbox();
+  allow create: if validReadReceipt();
+  allow update: if validReadReceipt()
+    && request.resource.data.seenAt >= resource.data.seenAt;
+}
+
+    match /report_settings/status_labels {
+      function validStatusLabel(label) {
+        return label is string && label.size() >= 2 && label.size() <= 40;
+      }
+
+      function validStatusCatalog() {
+        let labels = request.resource.data;
+        return labels.keys().hasOnly([
+          'received', 'channeled', 'assigned', 'inProgress',
+          'pendingReview', 'resolved', 'closed', 'rejected'
+        ])
+          && validStatusLabel(labels.get('received', 'Recibido'))
+          && validStatusLabel(labels.get('channeled', 'Canalizado'))
+          && validStatusLabel(labels.get('assigned', 'Asignado'))
+          && validStatusLabel(labels.get('inProgress', 'En atención'))
+          && validStatusLabel(labels.get('pendingReview', 'Pendiente de revisión'))
+          && validStatusLabel(labels.get('resolved', 'Resuelto'))
+          && validStatusLabel(labels.get('closed', 'Cerrado'))
+          && validStatusLabel(labels.get('rejected', 'Rechazado'));
+      }
+
+      allow get: if signedIn();
+      allow create, update: if isAdmin() && validStatusCatalog();
+    }
+
+    match /report_settings/categories {
+      allow get: if signedIn();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['names', 'updatedAt'])
+        && request.resource.data.names is list
+        && request.resource.data.names.size() >= 1
+        && request.resource.data.names.size() <= 50
+        && request.resource.data.updatedAt == request.time;
+    }
 
     match /departments/{departmentId} {
       allow read: if signedIn();
-      allow write: if isAdmin();
+
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll(['name'])
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100;
     }
 
-    match /report_settings/{settingId} {
+match /public_incidents/{reportId} {
+  function isApprovedReport() {
+    let report = getAfter(
+      /databases/$(database)/documents/reports/$(reportId)
+    ).data;
+
+    return report.status == 'channeled'
+      && request.resource.data.category == report.category;
+  }
+
+  function canIncrementConfirmations() {
+    let confirmationPath =
+      /databases/$(database)/documents/public_incidents/$(reportId)/confirmations/$(request.auth.uid);
+
+    return currentUser().role == 'citizen'
+      && resource.data.isOpen == true
+      && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['confirmationCount'])
+      && request.resource.data.confirmationCount
+          == resource.data.get('confirmationCount', 0) + 1
+      && !exists(confirmationPath)
+      && existsAfter(confirmationPath);
+  }
+
+  function canCloseMarker() {
+    let reportPath = /databases/$(database)/documents/reports/$(reportId);
+    let before = get(reportPath).data;
+    let after = getAfter(reportPath).data;
+
+    return before.ownerId == request.auth.uid
+      && before.status == 'resolved'
+      && after.status == 'closed'
+      && resource.data.isOpen == true
+      && request.resource.data.isOpen == false
+      && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['isOpen']);
+  }
+
+  allow read: if signedIn();
+
+  allow create: if isAdmin()
+    && request.resource.data.keys().hasAll([
+      'category', 'location', 'isOpen', 'confirmationCount'
+    ])
+    && request.resource.data.keys().hasOnly([
+      'category', 'location', 'isOpen', 'confirmationCount'
+    ])
+    && request.resource.data.location is latlng
+    && request.resource.data.isOpen == true
+    && request.resource.data.confirmationCount == 0
+    && isApprovedReport();
+
+  allow update: if signedIn() && (
+    canIncrementConfirmations() || canCloseMarker()
+  );
+
+  allow update: if isAdmin()
+    && !resource.data.keys().hasAny(['isOpen', 'confirmationCount'])
+    && request.resource.data.isOpen == true
+    && request.resource.data.confirmationCount == 0
+    && request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['isOpen', 'confirmationCount'])
+    && !exists(incidentProfilePath(reportId))
+    && existsAfter(incidentProfilePath(reportId))
+    && get(incidentSource(reportId)).data.status != 'closed';
+
+  match /confirmations/{userId} {
+    function incrementsParentCount() {
+      let markerPath =
+        /databases/$(database)/documents/public_incidents/$(reportId);
+      let before = get(markerPath).data;
+      let after = getAfter(markerPath).data;
+
+      return before.isOpen == true
+        && after.confirmationCount == before.get('confirmationCount', 0) + 1;
+    }
+
+    allow get: if signedIn() && request.auth.uid == userId;
+
+    allow create: if signedIn()
+      && request.auth.uid == userId
+      && currentUser().role == 'citizen'
+      && request.resource.data.keys().hasOnly(['createdAt'])
+      && request.resource.data.createdAt == request.time
+      && get(
+        /databases/$(database)/documents/reports/$(reportId)
+      ).data.ownerId != request.auth.uid
+      && incrementsParentCount();
+  }
+}
+
+    function incidentSource(reportId) {
+      return /databases/$(database)/documents/reports/$(reportId);
+    }
+
+    function incidentProfilePath(reportId) {
+      return /databases/$(database)/documents/incident_profiles/$(reportId);
+    }
+
+    function incidentPublicStatus(status) {
+      return status in [
+        'channeled', 'assigned', 'inProgress', 'pendingReview', 'resolved', 'closed'
+      ];
+    }
+
+    function validIncidentPriority(priority) {
+      return priority in ['urgent', 'high', 'medium', 'low'];
+    }
+
+    function validIncidentSummary(summary) {
+      return summary is string && summary.size() >= 10 && summary.size() <= 400;
+    }
+
+    match /incident_profiles/{reportId} {
+      function canCreateIncidentProfile() {
+        let report = getAfter(incidentSource(reportId)).data;
+        return isAdmin()
+          && existsAfter(
+            /databases/$(database)/documents/public_incidents/$(reportId)
+          )
+          && request.resource.data.keys().hasAll([
+            'summary', 'priority', 'departmentId', 'status', 'updatedAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'summary', 'priority', 'departmentId', 'status', 'updatedAt'
+          ])
+          && validIncidentSummary(request.resource.data.summary)
+          && validIncidentPriority(request.resource.data.priority)
+          && request.resource.data.departmentId == report.departmentId
+          && report.departmentId is string
+          && request.resource.data.status == report.status
+          && incidentPublicStatus(report.status)
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      function syncIncidentStatus() {
+        let before = get(incidentSource(reportId)).data;
+        let after = getAfter(incidentSource(reportId)).data;
+        return incidentPublicStatus(after.status)
+          && before.status != after.status
+          && request.resource.data.status == after.status
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'updatedAt']);
+      }
+
+      function hasMatchingPriorityReview() {
+        let review = getAfter(
+          /databases/$(database)/documents/reports/$(reportId)/priority_review/current
+        ).data;
+        return review.updatedAt == request.time
+          && review.priority == request.resource.data.priority;
+      }
+
       allow read: if signedIn();
-      allow write: if isAdmin();
+      allow create: if canCreateIncidentProfile();
+
+      allow update: if signedIn()
+        && request.resource.data.updatedAt == request.time
+        && (
+          syncIncidentStatus()
+          || (
+            isAdmin()
+            && validIncidentSummary(request.resource.data.summary)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['summary', 'updatedAt'])
+          )
+          || (
+            (isAdmin() || headsDepartment(resource.data.departmentId))
+            && get(incidentSource(reportId)).data.status != 'closed'
+            && validIncidentPriority(request.resource.data.priority)
+            && hasMatchingPriorityReview()
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['priority', 'updatedAt'])
+          )
+        );
     }
 
-    match /report_categories/{categoryId} {
-      allow read: if signedIn();
-      allow write: if isAdmin() &&
-        request.resource.data.name is string &&
-        request.resource.data.name.size() >= 2 &&
-        request.resource.data.name.size() <= 60 &&
-        request.resource.data.active is bool;
+    match /reports/{reportId}/community_updates/{userId} {
+      function assignedDepartment() {
+        return get(incidentSource(reportId)).data.departmentId;
+      }
+
+      function validCommunityUpdate() {
+        let report = get(incidentSource(reportId)).data;
+        return signedIn()
+          && request.auth.uid == userId
+          && currentUser().role == 'citizen'
+          && incidentPublicStatus(report.status)
+          && report.status != 'closed'
+          && exists(incidentProfilePath(reportId))
+          && request.resource.data.keys().hasAll([
+            'authorId', 'note', 'photo', 'status', 'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'authorId', 'note', 'photo', 'status', 'createdAt'
+          ])
+          && request.resource.data.authorId == userId
+          && request.resource.data.status == 'pending'
+          && request.resource.data.note is string
+          && request.resource.data.note.size() >= 10
+          && request.resource.data.note.size() <= 300
+          && request.resource.data.photo is bytes
+          && request.resource.data.photo.size() > 0
+          && request.resource.data.photo.size() <= 307200
+          && request.resource.data.createdAt == request.time;
+      }
+
+      allow get: if signedIn() && (
+        request.auth.uid == userId || isAdmin() || headsDepartment(assignedDepartment())
+      );
+      allow list: if isAdmin() || headsDepartment(assignedDepartment());
+      allow create: if validCommunityUpdate();
+      allow update: if (
+        resource.data.status == 'reviewed' && validCommunityUpdate()
+      ) || (
+        (isAdmin() || headsDepartment(assignedDepartment()))
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'reviewed'
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'reviewedAt'])
+      );
     }
 
-    // ---------- Reportes ----------
+    match /reports/{reportId}/priority_review/current {
+      function canReviewPriority() {
+        return isAdmin()
+          || headsDepartment(get(incidentSource(reportId)).data.departmentId);
+      }
+
+      function validPriorityReview() {
+        let profile = getAfter(incidentProfilePath(reportId)).data;
+        return canReviewPriority()
+          && get(incidentSource(reportId)).data.status != 'closed'
+          && request.resource.data.keys().hasOnly(['priority', 'note', 'updatedAt'])
+          && request.resource.data.priority == profile.priority
+          && request.resource.data.note is string
+          && request.resource.data.note.size() > 0
+          && request.resource.data.note.size() <= 300
+          && request.resource.data.updatedAt == request.time
+          && profile.updatedAt == request.time;
+      }
+
+      allow get: if canReviewPriority();
+      allow create, update: if validPriorityReview();
+    }
+
+    match /reports/{reportId}/comments/{commentId} {
+      function canAccessComments() {
+        let report = get(
+          /databases/$(database)/documents/reports/$(reportId)
+        ).data;
+
+        return signedIn() && (
+          report.ownerId == request.auth.uid
+          || isAdmin()
+          || headsDepartment(report.departmentId)
+        );
+      }
+
+      function validComment() {
+        let comment = request.resource.data;
+        let profile = currentUser();
+
+        return comment.keys().hasAll([
+          'authorId', 'authorName', 'authorRole', 'text', 'createdAt'
+        ])
+          && comment.keys().hasOnly([
+            'authorId', 'authorName', 'authorRole', 'text', 'createdAt'
+          ])
+          && comment.authorId == request.auth.uid
+          && comment.authorRole in ['citizen', 'admin', 'departmentHead']
+          && comment.authorRole == profile.role
+          && comment.authorName is string
+          && comment.authorName.size() <= 100
+          && (
+            comment.authorName == ''
+            || comment.authorName == profile.get('name', '')
+          )
+          && comment.text is string
+          && comment.text.size() > 0
+          && comment.text.size() <= 500
+          && comment.createdAt == request.time;
+      }
+
+      allow read: if canAccessComments();
+      allow create: if canAccessComments() && validComment();
+    }
 
     match /reports/{reportId} {
-      allow read: if canReadReport(resource.data);
+      allow read: if signedIn() && (
+        resource.data.ownerId == request.auth.uid
+        || isAdmin()
+        || headsDepartment(resource.data.departmentId)
+      );
 
-      allow create: if signedIn() &&
-        request.resource.data.ownerId == uid() &&
-        request.resource.data.status == 'received' &&
-        request.resource.data.departmentId == null &&
-        request.resource.data.assignedTo == null;
+      allow create: if signedIn()
+        && currentUser().role == 'citizen'
+        && request.resource.data.keys().hasAll([
+          'ownerId', 'folio', 'category', 'description',
+          'location', 'status', 'createdAt', 'departmentId', 'assignedTo'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'ownerId', 'folio', 'category', 'description',
+          'location', 'status', 'createdAt', 'departmentId', 'assignedTo'
+        ])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.folio == 'REP-' + reportId
+        && validCategory(request.resource.data.category)
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.location is latlng
+        && request.resource.data.status == 'received'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.departmentId == null
+        && request.resource.data.assignedTo == null
+        && existsAfter(
+          /databases/$(database)/documents/reports/$(reportId)/evidences/initial
+        );
 
-      allow update: if isAdmin() ||
-        // Responsable: asigna personal y revisa reparaciones de su área.
-        (isHead() && resource.data.departmentId == myDepartment() &&
-          request.resource.data.departmentId == resource.data.departmentId &&
-          request.resource.data.ownerId == resource.data.ownerId) ||
-        // Trabajador asignado: inicia la atención y envía evidencia.
-        (isWorker() && resource.data.assignedTo == uid() &&
-          resource.data.departmentId == myDepartment() &&
-          changedOnly(['status', 'startedAt', 'startedBy',
-            'repairEvidenceId', 'submittedAt']) &&
-          request.resource.data.status in ['inProgress', 'pendingReview']) ||
-        // Ciudadano: confirma o rechaza la solución de su propio reporte.
-        (signedIn() && resource.data.ownerId == uid() &&
-          resource.data.status == 'resolved' &&
-          changedOnly(['status', 'citizenReviewNote', 'citizenReviewedAt']) &&
-          request.resource.data.status in ['closed', 'inProgress']);
+      allow update: if isAdmin()
+        && resource.data.status == 'received'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'departmentId', 'reviewedAt', 'reviewedBy', 'reviewNote'
+        ])
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewNote is string
+        && request.resource.data.reviewNote.size() <= 300
+        && (
+          (
+            request.resource.data.status == 'channeled'
+            && request.resource.data.departmentId is string
+            && exists(
+              /databases/$(database)/documents/departments/$(request.resource.data.departmentId)
+            )
+          ) || (
+            request.resource.data.status == 'rejected'
+            && request.resource.data.departmentId == null
+            && request.resource.data.reviewNote.size() > 0
+          )
+        );
 
-      allow delete: if false;
+      allow update: if headsDepartment(resource.data.departmentId)
+        && resource.data.status == 'channeled'
+        && resource.data.assignedTo == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'assignedTo', 'assignedAt', 'assignedBy'
+        ])
+        && request.resource.data.status == 'assigned'
+        && request.resource.data.assignedTo is string
+        && request.resource.data.assignedAt == request.time
+        && request.resource.data.assignedBy == request.auth.uid
+        && isWorkerInDepartment(
+          request.resource.data.assignedTo,
+          resource.data.departmentId
+        );
+        function isAssignedWorker() {
+  return signedIn()
+    && currentUser().role == 'municipalWorker'
+    && currentUser().departmentId is string
+    && currentUser().departmentId == resource.data.departmentId
+    && request.auth.uid == resource.data.assignedTo;
+}
+
+allow read: if isAssignedWorker();
+
+allow update: if isAssignedWorker()
+  && resource.data.status == 'assigned'
+  && request.resource.data.status == 'inProgress'
+  && request.resource.data.startedAt == request.time
+  && request.resource.data.startedBy == request.auth.uid
+  && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+    'status', 'startedAt', 'startedBy'
+  ]);
+
+  allow update: if isAssignedWorker()
+  && resource.data.status == 'inProgress'
+  && request.resource.data.status == 'pendingReview'
+  && request.resource.data.repairEvidenceId is string
+  && request.resource.data.repairEvidenceId != 'initial'
+  && request.resource.data.submittedAt == request.time
+  && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+    'status', 'repairEvidenceId', 'submittedAt'
+  ])
+  && !exists(
+    /databases/$(database)/documents/reports/$(reportId)/evidences/$(request.resource.data.repairEvidenceId)
+  )
+  && existsAfter(
+    /databases/$(database)/documents/reports/$(reportId)/evidences/$(request.resource.data.repairEvidenceId)
+  );
+
+allow update: if headsDepartment(resource.data.departmentId)
+  && resource.data.status == 'pendingReview'
+  && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+    'status', 'repairReviewNote', 'repairReviewedAt', 'repairReviewedBy'
+  ])
+  && request.resource.data.repairReviewedAt == request.time
+  && request.resource.data.repairReviewedBy == request.auth.uid
+  && request.resource.data.repairReviewNote is string
+  && request.resource.data.repairReviewNote.size() <= 300
+  && (
+    request.resource.data.status == 'resolved'
+    || (
+      request.resource.data.status == 'inProgress'
+      && request.resource.data.repairReviewNote.size() > 0
+    )
+  );
+
+  allow update: if signedIn()
+  && resource.data.ownerId == request.auth.uid
+  && resource.data.status == 'resolved'
+  && (request.resource.data.status != 'closed'
+  || !exists(
+    /databases/$(database)/documents/public_incidents/$(reportId)
+  )
+  || getAfter(
+    /databases/$(database)/documents/public_incidents/$(reportId)
+  ).data.get('isOpen', false) == false
+)
+  && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+    'status', 'citizenReviewNote', 'citizenReviewedAt'
+  ])
+  && request.resource.data.citizenReviewedAt == request.time
+  && request.resource.data.citizenReviewNote is string
+  && request.resource.data.citizenReviewNote.size() <= 300
+  && (
+    (
+      request.resource.data.status == 'closed'
+      && request.resource.data.citizenReviewNote == ''
+    ) || (
+      request.resource.data.status == 'inProgress'
+      && request.resource.data.citizenReviewNote.size() > 0
+    )
+  );
+
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && resource.data.status == 'rejected'
+        && request.resource.data.status == 'received'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'category', 'description', 'location', 'status',
+          'resubmittedAt', 'resubmitCount', 'previousRejections'
+        ])
+        && validCategory(request.resource.data.category)
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.location is latlng
+        && request.resource.data.resubmittedAt == request.time
+        && request.resource.data.resubmitCount
+            == resource.data.get('resubmitCount', 0) + 1
+        && request.resource.data.resubmitCount <= 3
+        && request.resource.data.previousRejections is list
+        && request.resource.data.previousRejections.size()
+            == resource.data.get('previousRejections', []).size() + 1;
 
       match /evidences/{evidenceId} {
-        allow read: if canReadReport(reportData(reportId));
-
-        // La foto inicial se crea en el mismo batch que el reporte.
-        allow create: if signedIn() && (
-          (evidenceId == 'initial' &&
-            getAfter(/databases/$(database)/documents/reports/$(reportId))
-              .data.ownerId == uid()) ||
-          (isWorker() && reportData(reportId).assignedTo == uid())
-        );
-
-        allow update, delete: if false;
-      }
-
-      match /comments/{commentId} {
-        allow read: if canReadReport(reportData(reportId));
-        allow create: if canReadReport(reportData(reportId)) &&
-          request.resource.data.authorId == uid() &&
-          request.resource.data.text is string &&
-          request.resource.data.text.size() > 0 &&
-          request.resource.data.text.size() <= 500;
-        allow update, delete: if false;
-      }
-
-      // Aportaciones de vecinos sobre una incidencia publicada.
-      match /community_updates/{authorId} {
         allow read: if signedIn() && (
-          authorId == uid() ||
-          isAdmin() ||
-          isStaffOf(reportData(reportId).departmentId)
+          get(
+            /databases/$(database)/documents/reports/$(reportId)
+          ).data.ownerId == request.auth.uid
+          || isAdmin()
         );
-        allow create, update: if (signedIn() && authorId == uid() &&
-            request.resource.data.authorId == uid() &&
-            request.resource.data.status == 'pending') ||
-          ((isAdmin() || isStaffOf(reportData(reportId).departmentId)) &&
-            changedOnly(['status', 'reviewedAt']));
+
+        allow create: if signedIn()
+          && evidenceId == 'initial'
+          && !exists(
+            /databases/$(database)/documents/reports/$(reportId)
+          )
+          && getAfter(
+            /databases/$(database)/documents/reports/$(reportId)
+          ).data.ownerId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['photo', 'createdAt'])
+          && request.resource.data.photo is bytes
+          && request.resource.data.photo.size() > 0
+          && request.resource.data.photo.size() <= 307200
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if signedIn()
+          && evidenceId == 'initial'
+          && get(
+            /databases/$(database)/documents/reports/$(reportId)
+          ).data.ownerId == request.auth.uid
+          && get(
+            /databases/$(database)/documents/reports/$(reportId)
+          ).data.status == 'rejected'
+          && getAfter(
+            /databases/$(database)/documents/reports/$(reportId)
+          ).data.status == 'received'
+          && request.resource.data.keys().hasOnly(['photo', 'createdAt'])
+          && request.resource.data.photo is bytes
+          && request.resource.data.photo.size() > 0
+          && request.resource.data.photo.size() <= 307200
+          && request.resource.data.createdAt == request.time;
+
+          function isNewRepairEvidence() {
+  let reportPath = /databases/$(database)/documents/reports/$(reportId);
+  let before = get(reportPath).data;
+  let after = getAfter(reportPath).data;
+
+  return signedIn()
+    && currentUser().role == 'municipalWorker'
+    && currentUser().departmentId == before.departmentId
+    && before.assignedTo == request.auth.uid
+    && before.status == 'inProgress'
+    && after.status == 'pendingReview'
+    && after.repairEvidenceId == evidenceId;
+}
+
+allow get: if evidenceId != 'initial'
+  && headsDepartment(
+    get(/databases/$(database)/documents/reports/$(reportId))
+      .data.departmentId
+  );
+
+allow create: if evidenceId != 'initial'
+  && isNewRepairEvidence()
+  && request.resource.data.keys().hasOnly(['photo', 'createdAt'])
+  && request.resource.data.photo is bytes
+  && request.resource.data.photo.size() > 0
+  && request.resource.data.photo.size() <= 307200
+  && request.resource.data.createdAt == request.time;
       }
-
-      match /priority_review/{docId} {
-        allow read, write: if isAdmin() ||
-          isStaffOf(reportData(reportId).departmentId);
-      }
-    }
-
-    // ---------- Información pública de incidencias ----------
-
-    // Resumen público, sin datos personales del ciudadano.
-    match /incident_profiles/{reportId} {
-      allow read: if signedIn();
-      allow create: if isAdmin() ||
-        (isHead() && request.resource.data.departmentId == myDepartment());
-      allow update: if isAdmin() ||
-        isStaffOf(resource.data.departmentId) ||
-        // Sincroniza el estatus cuando el ciudadano confirma la solución.
-        (signedIn() && reportData(reportId).ownerId == uid() &&
-          changedOnly(['status', 'updatedAt']));
-    }
-
-    // Marcadores del mapa: ubicación redondeada y categoría.
-    match /public_incidents/{reportId} {
-      allow read: if signedIn();
-      allow create: if isAdmin();
-      allow update: if isAdmin() ||
-        isStaffOf(reportData(reportId).departmentId) ||
-        // "También me afecta": solo suma uno al contador.
-        (signedIn() && changedOnly(['confirmationCount']) &&
-          request.resource.data.confirmationCount ==
-            resource.data.confirmationCount + 1) ||
-        // El dueño cierra el marcador al confirmar la solución.
-        (signedIn() && reportData(reportId).ownerId == uid() &&
-          changedOnly(['isOpen']) && request.resource.data.isOpen == false);
-
-      match /confirmations/{userId} {
-        allow read: if signedIn() && userId == uid();
-        allow create: if signedIn() && userId == uid();
-        allow update, delete: if false;
-      }
-    }
-
-    // ---------- Avisos push ----------
-
-    // Solo la Cloud Function (Admin SDK) lee los tokens.
-    match /pushTokens/{deviceId} {
-      allow read: if false;
-      allow create, update: if signedIn() &&
-        request.resource.data.uid == uid();
-      allow delete: if signedIn() && resource.data.uid == uid();
     }
   }
 }
+

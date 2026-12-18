@@ -3,8 +3,6 @@ import 'package:flutter/services.dart';
 
 const _fontFamily = 'PlusJakartaSans';
 
-// Paleta minimalista cálida (100% libre de azules):
-// Terracota tostado, carbón espresso y crema piedra.
 const _espresso = Color(0xFF1C1917);
 const _warmGray = Color(0xFF78716C);
 const _terracotta = Color(0xFFC2410C);

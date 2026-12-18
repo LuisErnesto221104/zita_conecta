@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:zita_conecta/reports/report_category_catalog.dart';
 
 class AdminReportCategoriesPage extends StatefulWidget {
-  const AdminReportCategoriesPage({super.key, this.catalog});
-
-  final ReportCategoryCatalog? catalog;
+  const AdminReportCategoriesPage({super.key});
 
   @override
   State<AdminReportCategoriesPage> createState() =>
@@ -13,203 +11,188 @@ class AdminReportCategoriesPage extends StatefulWidget {
 }
 
 class _AdminReportCategoriesPageState extends State<AdminReportCategoriesPage> {
-  late final _catalog = widget.catalog ?? ReportCategoryCatalog();
-  late final _categories = _catalog.watchAll();
+  final _catalog = ReportCategoryCatalog();
+  late final _names = _catalog.watchNames();
   bool _saving = false;
 
-  void _message(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _message(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
 
   Future<void> _run(Future<void> Function() action, String done) async {
     setState(() => _saving = true);
     try {
       await action();
       if (mounted) _message(done);
-    } on FirebaseException {
-      if (mounted) _message('No se pudo guardar el catálogo.');
+    } on StateError catch (error) {
+      if (mounted) _message(error.message);
+    } on FirebaseException catch (error) {
+      if (mounted) _message('No se pudo guardar (${error.code}).');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  Future<void> _edit(
-    List<ReportCategory> existing, {
-    ReportCategory? category,
-  }) async {
+  Future<void> _edit(List<String> current, {String? editing}) async {
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _CategoryDialog(
-        initial: category?.name ?? '',
-        taken: {
-          for (final item in existing)
-            if (item.id != category?.id) item.name.toLowerCase(),
-        },
-      ),
+      builder: (_) => _CategoryDialog(current: current, editing: editing),
     );
-    if (!mounted || name == null || name == category?.name) return;
+    if (name == null || name == editing) return;
 
     await _run(
-      () => category == null
-          ? _catalog.add(name)
-          : _catalog.rename(category.id, name),
-      category == null ? 'Categoría agregada.' : 'Categoría actualizada.',
+      () => editing == null
+          ? _catalog.add(current, name)
+          : _catalog.rename(current, editing, name),
+      editing == null ? 'Categoría agregada.' : 'Categoría actualizada.',
     );
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Catálogo de categorías')),
-    body: StreamBuilder(
-      stream: _categories,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Center(child: Text('No se pudo consultar el catálogo.'));
-        }
-        final categories = snapshot.data;
-        if (categories == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
+  Future<void> _delete(List<String> current, String name) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar categoría'),
+        content: Text(
+          '¿Eliminar «$name»?\n\nYa no aparecerá en los reportes nuevos. '
+          'Los reportes que ya la tienen no cambian.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
 
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (_saving) const LinearProgressIndicator(),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: Text(
-                'Las categorías activas aparecen al crear un reporte y en el '
-                'mapa. Desactivar una categoría no cambia los reportes que ya '
-                'la usan.',
-              ),
-            ),
-            if (categories.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Todavía no hay un catálogo guardado. La app usa las '
-                        'categorías iniciales:',
-                      ),
-                      const SizedBox(height: 8),
-                      Text(defaultReportCategories.join(' · ')),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : () => _run(
-                                _catalog.seedDefaults,
-                                'Catálogo inicial guardado.',
-                              ),
-                        icon: const Icon(Icons.playlist_add),
-                        label: const Text('Guardar categorías iniciales'),
-                      ),
-                    ],
-                  ),
+    await _run(() => _catalog.delete(current, name), 'Categoría eliminada.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<String>>(
+      stream: _names,
+      builder: (context, snapshot) {
+        final names = snapshot.data;
+        return Scaffold(
+          appBar: AppBar(title: const Text('Catálogo de categorías')),
+          floatingActionButton: names == null
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: _saving ? null : () => _edit(names),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Nueva categoría'),
                 ),
-              ),
-            for (final category in categories)
-              Card(
-                child: ListTile(
-                  title: Text(
-                    category.name,
-                    style: category.active
-                        ? null
-                        : const TextStyle(color: Colors.black45),
-                  ),
-                  subtitle: Text(category.active ? 'Activa' : 'Desactivada'),
-                  leading: Switch(
-                    value: category.active,
-                    onChanged: _saving
-                        ? null
-                        : (active) => _run(
-                            () =>
-                                _catalog.setActive(category.id, active: active),
-                            active
-                                ? 'Categoría activada.'
-                                : 'Categoría desactivada.',
+          body: switch (snapshot) {
+            AsyncSnapshot(hasError: true) => const Center(
+              child: Text('No se pudo cargar el catálogo.'),
+            ),
+            _ when names == null => const Center(
+              child: CircularProgressIndicator(),
+            ),
+            _ => ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+              children: [
+                const Text(
+                  'Estas son las categorías que el ciudadano puede elegir '
+                  'al crear un reporte.',
+                ),
+                const SizedBox(height: 12),
+                for (final name in names)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.label_outline),
+                      title: Text(name),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Editar',
+                            onPressed: _saving
+                                ? null
+                                : () => _edit(names, editing: name),
+                            icon: const Icon(Icons.edit_outlined),
                           ),
+                          IconButton(
+                            tooltip: 'Eliminar',
+                            onPressed: _saving || names.length <= 1
+                                ? null
+                                : () => _delete(names, name),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  trailing: IconButton(
-                    tooltip: 'Editar ${category.name}',
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: _saving
-                        ? null
-                        : () => _edit(categories, category: category),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _saving ? null : () => _edit(categories),
-              icon: const Icon(Icons.add),
-              label: const Text('Agregar categoría'),
+              ],
             ),
-          ],
+          },
         );
       },
-    ),
-  );
+    );
+  }
 }
 
 class _CategoryDialog extends StatefulWidget {
-  const _CategoryDialog({required this.initial, required this.taken});
+  const _CategoryDialog({required this.current, this.editing});
 
-  final String initial;
-  final Set<String> taken;
+  final List<String> current;
+  final String? editing;
 
   @override
   State<_CategoryDialog> createState() => _CategoryDialogState();
 }
 
 class _CategoryDialogState extends State<_CategoryDialog> {
-  final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.initial);
+  late final _controller = TextEditingController(text: widget.editing ?? '');
+  String? _error;
 
   @override
   void dispose() {
-    _name.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   void _submit() {
-    if (_form.currentState!.validate()) {
-      Navigator.pop(context, _name.text.trim());
+    final error = validateCategoryName(
+      _controller.text,
+      widget.current,
+      editing: widget.editing,
+    );
+    if (error != null) {
+      setState(() => _error = error);
+      return;
     }
+    Navigator.pop(context, _controller.text.trim());
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: Text(
-      widget.initial.isEmpty ? 'Nueva categoría' : 'Editar categoría',
-    ),
-    content: Form(
-      key: _form,
-      child: TextFormField(
-        controller: _name,
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.editing == null ? 'Nueva categoría' : 'Editar categoría',
+      ),
+      content: TextField(
+        controller: _controller,
         autofocus: true,
-        maxLength: 60,
-        decoration: const InputDecoration(labelText: 'Nombre'),
-        validator: (value) {
-          final name = value?.trim() ?? '';
-          if (name.length < 2) return 'Escribe al menos 2 caracteres.';
-          if (widget.taken.contains(name.toLowerCase())) {
-            return 'Ya existe una categoría con ese nombre.';
-          }
-          return null;
-        },
-        onFieldSubmitted: (_) => _submit(),
+        maxLength: 40,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(labelText: 'Nombre', errorText: _error),
+        onSubmitted: (_) => _submit(),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(onPressed: _submit, child: const Text('Guardar')),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Guardar')),
+      ],
+    );
+  }
 }

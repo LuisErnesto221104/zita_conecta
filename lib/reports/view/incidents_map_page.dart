@@ -16,7 +16,7 @@ class IncidentsMapPage extends StatefulWidget {
 
 class _IncidentsMapPageState extends State<IncidentsMapPage> {
   late final _incidents = ReportRepository().watchPublicIncidents();
-  late final _categories = ReportCategoryCatalog().watchActiveNames();
+  late final _categories = ReportCategoryCatalog().watchNames();
   String? _category;
 
   @override

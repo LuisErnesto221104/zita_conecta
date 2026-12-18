@@ -4,6 +4,7 @@ import 'package:zita_conecta/reports/incident_repository.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/report_status_catalog.dart';
 import 'package:zita_conecta/reports/view/incident_staff_page.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
 
 typedef _Document = QueryDocumentSnapshot<Map<String, dynamic>>;
 
@@ -141,7 +142,7 @@ class _DepartmentInboxPageState extends State<DepartmentInboxPage> {
             child: ListTile(
               title: Text(category),
               subtitle: Text(
-                "${data['folio']}\n$status · ${priority ?? 'Sin prioridad'}\n"
+                "${friendlyFolioFromStored('${data['folio']}')}\n$status · ${priority ?? 'Sin prioridad'}\n"
                 "${confirmations[report.id] ?? 0} apoyos · ${data['description']}",
               ),
               onTap: () => Navigator.of(context).push<void>(

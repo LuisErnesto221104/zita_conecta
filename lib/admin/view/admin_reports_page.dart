@@ -6,6 +6,7 @@ import 'package:zita_conecta/admin/admin_repository.dart';
 import 'package:zita_conecta/reports/incident_repository.dart';
 import 'package:zita_conecta/reports/report_repository.dart';
 import 'package:zita_conecta/reports/view/incident_staff_page.dart';
+import 'package:zita_conecta/reports/report_folio.dart';
 import 'package:zita_conecta/reports/view/report_location_card.dart';
 
 class AdminReportsPage extends StatefulWidget {
@@ -247,7 +248,7 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
             widget.report['category'] as String,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
-          Text(widget.report['folio'] as String),
+          Text(friendlyFolioFromStored(widget.report['folio'] as String)),
           const SizedBox(height: 12),
           Text(widget.report['description'] as String),
           if (widget.report['aiFlagged'] == true ||
@@ -364,7 +365,6 @@ class _ReviewReportPageState extends State<ReviewReportPage> {
   }
 }
 
-/// Aviso del asistente con IA para quien valida el reporte.
 class _AiReviewNote extends StatelessWidget {
   const _AiReviewNote({required this.report});
 
