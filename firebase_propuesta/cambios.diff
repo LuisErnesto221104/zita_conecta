@@ -1,0 +1,137 @@
+--- firestore_desplegadas.rules	2026-12-17 22:21:28.251935300 -0600
++++ firestore_propuestas.rules	2026-12-17 22:21:28.254235900 -0600
+@@ -33,6 +33,18 @@
+         && worker.departmentId == departmentId;
+     }
+ 
++    // [NUEVO] Categoría válida: la del catálogo del administrador o, si aún
++    // no existe, las seis predeterminadas.
++    function validCategory(category) {
++      let catalog = /databases/$(database)/documents/report_settings/categories;
++      return exists(catalog)
++        ? category in get(catalog).data.names
++        : category in [
++            'Baches', 'Alumbrado público', 'Basura',
++            'Fugas de agua', 'Señalización', 'Parques y jardines'
++          ];
++    }
++
+     function validAssignment() {
+       let role = request.resource.data.role;
+       let departmentId = request.resource.data.departmentId;
+@@ -78,6 +90,15 @@
+         && request.resource.data.diff(resource.data)
+             .affectedKeys().hasOnly(['role', 'departmentId'])
+         && validAssignment();
++
++      // [NUEVO] Cada usuario puede cambiar solo su propio nombre.
++      allow update: if signedIn()
++        && request.auth.uid == userId
++        && request.resource.data.diff(resource.data)
++            .affectedKeys().hasOnly(['name'])
++        && request.resource.data.name is string
++        && request.resource.data.name.size() >= 2
++        && request.resource.data.name.size() <= 60;
+     }
+ 
+     match /pushTokens/{deviceId} {
+@@ -141,6 +162,17 @@
+       allow create, update: if isAdmin() && validStatusCatalog();
+     }
+ 
++    // [NUEVO] Catálogo de categorías administrado por el administrador.
++    match /report_settings/categories {
++      allow get: if signedIn();
++      allow create, update: if isAdmin()
++        && request.resource.data.keys().hasOnly(['names', 'updatedAt'])
++        && request.resource.data.names is list
++        && request.resource.data.names.size() >= 1
++        && request.resource.data.names.size() <= 50
++        && request.resource.data.updatedAt == request.time;
++    }
++
+     match /departments/{departmentId} {
+       allow read: if signedIn();
+ 
+@@ -237,6 +269,10 @@
+       && currentUser().role == 'citizen'
+       && request.resource.data.keys().hasOnly(['createdAt'])
+       && request.resource.data.createdAt == request.time
++      // [NUEVO] Nadie puede apoyar su propio reporte.
++      && get(
++        /databases/$(database)/documents/reports/$(reportId)
++      ).data.ownerId != request.auth.uid
+       && incrementsParentCount();
+   }
+ }
+@@ -459,14 +495,7 @@
+         ])
+         && request.resource.data.ownerId == request.auth.uid
+         && request.resource.data.folio == 'REP-' + reportId
+-        && request.resource.data.category in [
+-          'Baches',
+-          'Alumbrado público',
+-          'Basura',
+-          'Fugas de agua',
+-          'Señalización',
+-          'Parques y jardines'
+-        ]
++        && validCategory(request.resource.data.category) // [CAMBIO]
+         && request.resource.data.description is string
+         && request.resource.data.description.size() >= 10
+         && request.resource.data.description.size() <= 500
+@@ -597,6 +626,29 @@
+     )
+   );
+ 
++      // [NUEVO] El ciudadano corrige su reporte rechazado y lo reenvía
++      // (máximo 3 veces). El rechazo anterior queda en previousRejections.
++      allow update: if signedIn()
++        && resource.data.ownerId == request.auth.uid
++        && resource.data.status == 'rejected'
++        && request.resource.data.status == 'received'
++        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
++          'category', 'description', 'location', 'status',
++          'resubmittedAt', 'resubmitCount', 'previousRejections'
++        ])
++        && validCategory(request.resource.data.category)
++        && request.resource.data.description is string
++        && request.resource.data.description.size() >= 10
++        && request.resource.data.description.size() <= 500
++        && request.resource.data.location is latlng
++        && request.resource.data.resubmittedAt == request.time
++        && request.resource.data.resubmitCount
++            == resource.data.get('resubmitCount', 0) + 1
++        && request.resource.data.resubmitCount <= 3
++        && request.resource.data.previousRejections is list
++        && request.resource.data.previousRejections.size()
++            == resource.data.get('previousRejections', []).size() + 1;
++
+       match /evidences/{evidenceId} {
+         allow read: if signedIn() && (
+           get(
+@@ -616,6 +668,24 @@
+           && request.resource.data.keys().hasOnly(['photo', 'createdAt'])
+           && request.resource.data.photo is bytes
+           && request.resource.data.photo.size() > 0
++          && request.resource.data.photo.size() <= 307200
++          && request.resource.data.createdAt == request.time;
++
++        // [NUEVO] Al reenviar un reporte rechazado se puede cambiar la foto.
++        allow update: if signedIn()
++          && evidenceId == 'initial'
++          && get(
++            /databases/$(database)/documents/reports/$(reportId)
++          ).data.ownerId == request.auth.uid
++          && get(
++            /databases/$(database)/documents/reports/$(reportId)
++          ).data.status == 'rejected'
++          && getAfter(
++            /databases/$(database)/documents/reports/$(reportId)
++          ).data.status == 'received'
++          && request.resource.data.keys().hasOnly(['photo', 'createdAt'])
++          && request.resource.data.photo is bytes
++          && request.resource.data.photo.size() > 0
+           && request.resource.data.photo.size() <= 307200
+           && request.resource.data.createdAt == request.time;
+ 
